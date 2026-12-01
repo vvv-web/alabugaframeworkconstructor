@@ -24,6 +24,7 @@ export function contentContract(format:Record<string,unknown>){
   const p=field.properties;
   lines.push(slot+': '+Object.keys(p).join(', ')+'.');
   if(p.sourceId)lines.push(slot+'.sourceId: '+p.sourceId.enum.join('|')+'; choose the fact answering the task.');
+  if(p.text?.pattern)lines.push(slot+'.text: '+p.text.description+' Required beginning: '+p.text.pattern.slice(1).replace('[\\s\\S]*','')+'.');
   if(p.items?.properties)for(const [key,item]of Object.entries(p.items.properties) as [string,any][]){const props=item.properties;lines.push(slot+'.items.'+key+': '+(props.title.const===undefined?'distinct short title':JSON.stringify(props.title.const))+'; '+(props.sourceId?'sourceId='+props.sourceId.enum.join('|'):'text explains this item only.'))}
   if(p.items?.items)lines.push(slot+'.items: distinct {title,text} items; each explains the requested benefit or step, not unrelated product limits.');
   if(p.rows)lines.push(slot+'.rows: compare the SAME property in each row; distinguish storage, display proportions and file format.');

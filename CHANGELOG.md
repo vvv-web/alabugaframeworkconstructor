@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+Store guided learning once per browser, migrate previous project preferences and keep dismissal, completion and progress across projects. New projects do not reopen the guide; manual launch can resume learning in the current document or restart a completed lesson.
+
+Render block catalog examples using the public Framework widget renderer, explain each block, put text/images/tables first and use one column on phones. Restrict material descriptions to their IndexedDB key range instead of loading unrelated AI drafts.
+
+Configure editable fields before attaching them to the document, batch geometry measurements and limit live outline previews to eight. Restore inspector focus after runtime layout and return storage dialog focus to the mobile structure control when its original opener becomes hidden. Keep inspector field sizes supplied by Framework. Preserve a valid explicit-frame slide layout when automatic rearrangement fails its safety checks.
+
+Restore catalog focus to an available control after viewport changes. Keep tutorial navigation visible in constrained cards and allow result instructions beside wide slides. Cancel deferred viewport restoration on resize. Prevent a cancelled fitting calculation from overwriting the status of changed options.
+
+Preserve local Framework archive pins during registry configuration and support builds without private registry credentials. Exercise unhealthy-release rollback with isolated real Docker containers, preserve the active image manifest until a new pair is healthy and serialize production deployment jobs. Add reproducible clean-install, interface-capture and browser-performance commands.
+
+Ground arbitrary comparison subjects in their source facts, keep explicit document topics, prevent unrelated divider copy and check source card titles against their selected explanations. Content acceptance is reported separately from technical readiness.
+
 Widen the initial AI request form and keep draft review and apply actions visible while editing or scrolling. Explain what blocks application and show continuation while the outline or generated content is incomplete.
 
 Keep text content and site structure open by default in the inspector. Group optional styling and slide annotations in disclosures that stay open during edits. Distinguish template previews from layout changes and group automatic fitting by slide or presentation.

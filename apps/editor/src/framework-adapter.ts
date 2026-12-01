@@ -70,6 +70,19 @@ export const renderDocument: typeof render = (container, input, options = {}) =>
   };
 };
 export const fitSlide: typeof fit = async (slide, options: FitSlideOptions = {}) => {
-  const result = await fit({ ...slide, title: '' }, { assetsBaseUrl: assetsBaseUrl(), ...options });
+  const input = { ...slide, title: '' },
+    resourceOptions = { assetsBaseUrl: assetsBaseUrl(), ...options };
+  let result = await fit(input, resourceOptions);
+  // A legacy composition layout may not map into an explicit frame. The
+  // existing layout is still a valid candidate, subject to the same measurements.
+  if (!result.success && slide.grid.frame && !options.keepLayout) {
+    const preserved = await fit(input, { ...resourceOptions, keepLayout: true });
+    if (preserved.success)
+      result = {
+        ...preserved,
+        candidates: result.candidates + preserved.candidates,
+        changes: [...preserved.changes, 'Сохранена компоновка слайда.'],
+      };
+  }
   return { ...result, slide: { ...result.slide, title: slide.title } };
 };

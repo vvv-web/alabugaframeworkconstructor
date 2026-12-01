@@ -61,6 +61,8 @@ export class EditorInspector {
   private draftState: InspectorDraftState = 'valid';
   private trigger: HTMLElement | undefined;
   private refreshFrame = 0;
+  private closeFocusFrame = 0;
+  private releaseCloseFocus = () => {};
   private readonly sectionExtras = el('div', 'settings-group-body section-extra-settings');
   private readonly sectionAdvanced = el('details', 'advanced-grid section-property-group');
   private gridDraft: AFDocument['pages'][number]['grid'] | undefined;
@@ -178,6 +180,7 @@ export class EditorInspector {
     if (trigger && !this.drawer.contains(trigger)) this.trigger = trigger;
   }
   open(id: string, index: number) {
+    this.releaseCloseFocus();
     if (!this.flushPendingForms() || !this.flushSectionSettings()) return;
     this.rememberTrigger();
     this.root.classList.remove('outline-open');
@@ -198,6 +201,7 @@ export class EditorInspector {
     )?.focus({ preventScroll: true });
   }
   openDocument(trigger: HTMLElement) {
+    this.releaseCloseFocus();
     if (!this.flushPendingForms() || !this.flushSectionSettings()) return;
     this.trigger = trigger;
     this.root.classList.remove('outline-open');
@@ -227,15 +231,54 @@ export class EditorInspector {
     });
     this.canvas.inert = false;
     this.sync();
-    (this.trigger?.isConnected && this.trigger.getClientRects().length
-      ? this.trigger
-      : (this.canvas.querySelector<HTMLElement>('.af-widget.is-selected') ??
-        this.get('page-settings-open'))
-    ).focus({ preventScroll: true });
+    const target = () =>
+      this.trigger?.isConnected && this.trigger.getClientRects().length
+        ? this.trigger
+        : (this.canvas.querySelector<HTMLElement>('.af-widget.is-selected') ??
+          this.get('page-settings-open'));
+    this.releaseCloseFocus();
+    const restore = () => {
+      if (
+        !this.lifetime.signal.aborted &&
+        this.drawer.hidden &&
+        document.activeElement === document.body &&
+        !document.querySelector('dialog[open]')
+      )
+        target().focus({ preventScroll: true });
+    };
+    const observer = new MutationObserver(restore),
+      interaction = new AbortController();
+    const release = () => {
+      observer.disconnect();
+      interaction.abort();
+      cancelAnimationFrame(this.closeFocusFrame);
+    };
+    this.releaseCloseFocus = release;
+    observer.observe(this.canvas, { childList: true, subtree: true });
+    document.addEventListener('pointerdown', release, {
+      capture: true,
+      once: true,
+      signal: interaction.signal,
+    });
+    window.addEventListener('keydown', release, {
+      capture: true,
+      once: true,
+      signal: interaction.signal,
+    });
+    target().focus({ preventScroll: true });
+    this.closeFocusFrame = requestAnimationFrame(() => {
+      this.closeFocusFrame = requestAnimationFrame(() => {
+        // The runtime can reinsert a selected widget during its next layout.
+        // Restore lost focus without taking it from a new control or dialog.
+        restore();
+      });
+    });
   }
   refresh() {
     if (this.lifetime.signal.aborted) return;
     cancelAnimationFrame(this.refreshFrame);
+    cancelAnimationFrame(this.closeFocusFrame);
+    this.releaseCloseFocus();
     this.refreshFrame = requestAnimationFrame(() => {
       if (
         this.drawer.hidden ||

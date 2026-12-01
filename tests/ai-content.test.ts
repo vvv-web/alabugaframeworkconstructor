@@ -5,9 +5,42 @@ import {executeCommands} from '@alabuga/ai/commands';
 import {newDraft,generateDraft} from '@alabuga/ai/generate';
 import {fixtureCommands} from './ai-fixtures';
 import {contentPrompt,contentContract} from '@alabuga/ai/prompt-policy';
-import {requestedComposition,sourceFacts,sourceEvidence} from '@alabuga/ai/planning';
+import {requestedComposition,sourceFacts,sourceEvidence,comparisonSubjects} from '@alabuga/ai/planning';
 import {reviewContent,reviewDraftContent} from '@alabuga/ai/content-review';
 import {rankedFacts,topicGuidance,hasSourceCards} from '@alabuga/ai/topic-guidance';
+import {resolveSourceCards} from '@alabuga/ai/topic-guidance';
+test('source card titles cannot attach display numbers or adaptation to an offline export fact',()=>{
+ const sources='Экспортированный HTML работает без модели.';
+ const spec={item0:{properties:{title:{type:'string'},sourceId:{enum:['F1']}}}};
+ for(const title of ['Адаптивность','16:9 формат','Быстрый экспорт'])
+  assert.throws(()=>resolveSourceCards([{title,sourceId:'F1'}],spec,sources),/не соответствует/);
+ assert.deepEqual(resolveSourceCards([{title:'HTML-экспорт',sourceId:'F1'}],spec,sources),[{title:'HTML-экспорт',text:sources}]);
+});
+test('dividers keep the requested heading without inventing unrelated explanatory claims',()=>{
+ const format=contentFormat('divider','presentation','От идеи к форме',[],'До 5 секций и до 6 слайдов.','Разделитель «От идеи к форме»','До 5 секций и до 6 слайдов.') as any;
+ const field=format.properties.content.properties.slot0.properties;
+ assert.equal(field.heading.const,'От идеи к форме');assert.equal(field.text.const,'');
+});
+test('comparison cards bind the requested subjects to their own source facts',()=>{
+ const sources='Карточка содержит один вопрос и ответ.\nКонспект объединяет несколько разделов.';
+ assert.deepEqual(comparisonSubjects('Сравни карточку и конспект.',sources),['Карточка','Конспект']);
+ const format=contentFormat('comparison','page',undefined,[],sources,'Сравни карточку и конспект.',sources) as any;
+ const items=format.properties.content.properties.slot1.properties.items.properties;
+ assert.equal(items.item0.properties.title.const,'Карточка');assert.deepEqual(items.item0.properties.sourceId.enum,['F1']);
+ assert.equal(items.item1.properties.title.const,'Конспект');assert.deepEqual(items.item1.properties.sourceId.enum,['F2']);
+});
+test('explicit document topics survive initial content generation before an outline review',async()=>{
+ let contentCalls=0;
+ const sources='Проекты сохраняются в браузере.\nЭкспортированный HTML работает без модели.';
+ const provider={contentOnly:true,status:async()=>({model:'test',version:'test',digest:'test',context:4096}),generate:async(_system:string,_prompt:string,format:any)=>{
+  if(format.properties.sections)return {title:'Проект',sections:[{composition:'text',title:'Проекты',purpose:'F1'},{composition:'text',title:'HTML',purpose:'F2'}]};
+  const p=format.properties.content.properties.slot0.properties;
+  assert.equal(p.heading.const,contentCalls++===0?'Хранение':'Экспорт');
+  return {composition:'text',content:{slot0:{heading:p.heading.const,...(p.sourceId?{sourceId:p.sourceId.enum[0]}:{text:sources.split('\n')[0]})}}};
+ }};
+ const draft=await generateDraft(newDraft({kind:'page',scope:'document',count:2,prompt:'Создай страницу: Хранение, Экспорт.',audience:'',sources},'p','a'),provider,[],new AbortController().signal,async()=>{},async()=>[]);
+ assert.equal(draft.status.stage,'ready',JSON.stringify(draft.errors));assert.equal(contentCalls,2);
+});
 test('card evidence refers to stable source IDs, independent of their order in the prompt',()=>{
  const sources='Изображения можно загрузить.\nЭкспортированный HTML работает без модели.\nТекст редактируется на холсте.';
  const format=contentFormat('features','presentation',undefined,[],sources,'Возможности: текст, изображения, экспорт',sources) as any;

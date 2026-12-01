@@ -1,8 +1,14 @@
 # Development
 
+The current Framework is pinned to a built archive in `vendor/`, including its lockfile integrity. Run `npm ci` with Node.js 24.19.0 and npm 11.17.0; this archive does not require private registry credentials. Registry configuration remains available for published versions and preserves local archive references.
+
+`npm run profile:editor` records isolated browser measurements of edits, IndexedDB saves, materials and opening 500 blocks, including a CPU profile. `npm run audit:interface` captures 24 states at 1440, 390 and 320 px and checks axe findings and page overflow. `npm run test:deploy:containers` exercises a real unhealthy release and restores both previous containers in a separate Docker project without published ports or user volumes.
+
+`node scripts/check-clean-install.mjs` installs and builds a separate copy of the current sources without local `.env`, npmrc or existing dependencies. `bash tests/deploy.test.sh` covers deployment failures and active-manifest preservation without an SSH server.
+
 ## Clean installation
 
-Use Node.js 24.19.0 and npm 11.17.0. Configure the private scoped registry and a read token, then run npm ci. Internal workspaces share the root package-lock.json. npm run dev prepares guides and starts Vite; Framework is an already built dependency. Python is needed only for selected reporting scripts.
+Use Node.js 24.19.0 and npm 11.17.0, then run npm ci. The current vendored Framework archive does not require registry credentials. Configure a private scoped registry and read token only when selecting a published private dependency. Internal workspaces share the root package-lock.json. npm run dev prepares guides and starts Vite; Framework is an already built dependency. Python is needed only for selected reporting scripts.
 
 ## Commands
 

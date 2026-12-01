@@ -1,3 +1,4 @@
+import { openBlockCatalog, blockCatalogOpener } from './block-catalog-helper';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { savedDocument } from './project-helper';
@@ -11,7 +12,7 @@ async function open(page: Page) {
     buffer: await readFile(new URL('./fixtures/audit-links.json', import.meta.url)),
   });
   await expect(page.locator('#project-name')).toBeVisible();
-  await page.locator('#add-widget').click();
+  await openBlockCatalog(page);
   const catalog = page.locator('#catalog');
   await catalog.getByRole('button', { name: 'Материалы', exact: true }).click();
   await expect(catalog.locator('.asset-picker [role=status]')).toHaveText('Материалы загружены.');
@@ -69,13 +70,13 @@ for (const width of [1440, 390]) {
     const after = await savedDocument(page);
     expect(after.pages[0].widgets.at(-1).type).toBe('image');
     expect(after.pages[0].appearance).toEqual(before.pages[0].appearance);
-    await page.locator('#add-widget').click();
+    await openBlockCatalog(page);
     await catalog.getByRole('button', { name: 'Материалы', exact: true }).click();
     await expect(confirm).toBeDisabled();
     await expect(catalog.getByRole('button', { name: 'Выбрать файл', exact: true })).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(catalog).toBeHidden();
-    await expect(page.locator('#add-widget')).toBeFocused();
+    await expect(blockCatalogOpener(page)).toBeFocused();
     expect(await savedDocument(page)).toEqual(after);
   });
 }

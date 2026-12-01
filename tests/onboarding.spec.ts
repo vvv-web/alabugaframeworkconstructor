@@ -39,6 +39,6 @@ test('the first visit separates examples from creation and shows both project fo
   await expect(page.getByRole('searchbox', { name: 'Поиск проектов' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Новая презентация', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Посмотреть образцы', exact: true }).click();
-  await expect(page).toHaveURL(/\/demo\/#examples$/);
+  await expect(page).toHaveURL(/\/demo\/(?:index\.html)?#examples$/);
   await expect(page.getByRole('heading', { name: 'Готовые образцы' })).toBeInViewport();
 });

@@ -50,6 +50,6 @@ Buttons, forms, panel grids and presentations are demonstrated in the [interacti
 
 ## Envelope and resource compatibility
 
-Imports accept bare schema 1–5 documents and alabuga-project envelopes 1–3 or legacy envelopes without version. New exports use envelope 3 and retain the supported document schema, including responsive sizes and slide settings. Future versions and missing asset:<sha256> materials fail before database writes. npm SemVer, document schemaVersion and envelope version are independent.
+Imports accept bare schema 1–7 documents and alabuga-project envelopes 1–3 or legacy envelopes without version. New exports use envelope 3 and retain the supported document schema, including responsive sizes and slide settings. Future versions and missing asset:<sha256> materials fail before database writes. npm SemVer, document schemaVersion and envelope version are independent.
 
 assetsBaseUrl is available to rendering, fitting and HTML export. Built-in assets belong to the package; Constructor serves compatible /assets/ URLs. Its storage adapter resolves asset: references. See the [Framework contract]({{FRAMEWORK_DOCS_URL}}docs/en/reference.html).

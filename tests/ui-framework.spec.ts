@@ -1,3 +1,4 @@
+import { openBlockCatalog } from './block-catalog-helper';
 import {test,expect,type Locator,type Page} from '@playwright/test';
 import {openEditor} from './open-editor';
 import {savedDocument} from './project-helper';
@@ -8,7 +9,7 @@ import {mkdir} from 'node:fs/promises';
 // computed states catches local overrides even when all classes/tokens exist.
 async function frameworkReference(page:Page,control:Locator){
  const spec=await control.evaluate(n=>({tag:n.tagName,classes:[...n.classList].filter(c=>c.startsWith('af-')).join(' '),type:n.getAttribute('type'),role:n.getAttribute('role'),checked:n instanceof HTMLInputElement?n.checked:false,check:!!n.closest('.af-check'),box:n.closest('.af-select-box')?.className,field:!!n.closest('.af-field'),fieldControl:n.classList.contains('af-label')?n.closest('.af-field')?.querySelector('input,select,textarea')?.className:null,text:n.textContent}));
- await page.evaluate(()=>{document.querySelector('#framework-reference')?.remove();const frame=document.createElement('iframe');frame.id='framework-reference';frame.src='/tests/framework-primitives.html';frame.title='Framework reference';Object.assign(frame.style,{position:'fixed',bottom:'0',right:'0',width:'260px',height:'100px',zIndex:'9999'});document.body.append(frame)});
+ await page.evaluate(()=>{document.querySelector('#framework-reference')?.remove();const frame=document.createElement('iframe');frame.id='framework-reference';frame.src='/tests/framework-primitives.html';frame.title='Framework reference';Object.assign(frame.style,{position:'fixed',bottom:'0',right:'0',width:'260px',height:'100px',zIndex:'9999'});(document.querySelector('dialog[open]')||document.body).append(frame)});
  const frame=page.frameLocator('#framework-reference');await expect(frame.locator('body')).toHaveClass('af');
  await frame.locator('body').evaluate((body,spec)=>{const n=document.createElement(spec.tag);n.id='reference';n.className=spec.classes;if(spec.type)n.setAttribute('type',spec.type);if(spec.role)n.setAttribute('role',spec.role);if(n instanceof HTMLInputElement)n.checked=spec.checked;n.textContent=spec.text;let wrapped:HTMLElement=n;if(spec.box){const box=document.createElement('span');box.className=spec.box;box.append(n);wrapped=box}if(spec.check){const check=document.createElement('label');check.className='af-check';check.append(wrapped);wrapped=check}if(spec.field){const field=document.createElement('label');field.className='af-field';field.append(wrapped);if(spec.fieldControl){const input=document.createElement('input');input.className=spec.fieldControl;field.append(input)}body.append(field)}else body.append(wrapped)},spec);
  return frame.locator('#reference');
@@ -54,10 +55,9 @@ test('menu buttons keep Framework hover, disabled, busy and keyboard focus state
 
 test('inspector fields use unmodified Framework type, size and invalid state',async({page})=>{
  await openEditor(page);const widget=page.locator('#canvas .af-widget').first();await widget.focus();await widget.press('Enter');
- for(const selector of ['#properties .af-input:not([type=range]):not([type=file])','#properties .af-select__control','#properties .af-textarea','#properties .af-label']){
-  const control=page.locator(selector).first();await expect(control).toBeVisible();const reference=await frameworkReference(page,control);
+ for(const selector of ['#properties .af-input:not([type=range]):not([type=file])','#properties .af-select__control','#properties .af-textarea']){
+  const control=page.locator(selector+':visible').first();await expect(control).toBeVisible();const reference=await frameworkReference(page,control);
   await control.blur();await page.mouse.move(1,1);await expectSameVisuals(control,reference);
-  if(selector.includes('.af-label'))continue;
   await expectSameVisuals(control,reference,['height','min-height','padding-top','padding-right','padding-bottom','padding-left']);
   for(const state of ['aria-invalid','disabled']){
    for(const target of [control,reference])await target.evaluate((n,state)=>n.setAttribute(state,'true'),state);
@@ -65,6 +65,8 @@ test('inspector fields use unmodified Framework type, size and invalid state',as
    for(const target of [control,reference])await target.evaluate((n,state)=>n.removeAttribute(state),state);
   }
  }
+ await expect(page.locator('#properties .setting-caption:visible').first()).toBeVisible();
+ await expect(page.locator('#properties .af-textarea:visible').first()).toHaveAccessibleName('Текст');
 });
 
 test('creation dialog and radios inherit Framework visuals; cancellation preserves the project',async({page})=>{
@@ -103,7 +105,7 @@ test('Framework token changes propagate to shell controls and the document runti
  await openEditor(page);
  await page.evaluate(()=>document.documentElement.style.setProperty('--af-action-primary-bg-default','rgb(81, 37, 163)'));
  await expect(page.locator('#export')).toHaveCSS('background-color','rgb(81, 37, 163)');
- await page.locator('#add-widget').click();await page.locator('[data-add=button]').click();await page.locator('#preview').click();
+ await openBlockCatalog(page);await page.locator('[data-add=button]').click();await page.locator('#preview').click();
  const frame=page.frameLocator('.project-preview iframe');await expect(frame.locator('.af-widget--button .af-btn').first()).toBeVisible();
  await frame.locator('html').evaluate(n=>(n as HTMLElement).style.setProperty('--af-action-primary-bg-default','rgb(81, 37, 163)'));
  await expect(frame.locator('.af-widget--button .af-btn').first()).toHaveCSS('background-color','rgb(81, 37, 163)');

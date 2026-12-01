@@ -105,3 +105,28 @@
 #palette .palette-button[hidden] {
   display: none;
 }
+
+.palette-preview {
+  position: relative;
+  width: 100%;
+  height: 104px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.palette-preview > .af-widget {
+  position: absolute;
+  width: 360px;
+  transform-origin: top left;
+}
+.palette-preview .af-image,
+.palette-preview .af-gallery img {
+  max-height: 180px;
+}
+.palette-button > .af-help {
+  white-space: normal;
+}
+@media (max-width: 480px) {
+  #palette {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -39,6 +39,9 @@ export function createOutline(
       inner: HTMLElement;
       visual: HTMLElement;
       signature: string;
+      nextSignature: string;
+      section: AFDocument['pages'][number];
+      visible: boolean;
       controller?: DocumentController;
       index: number;
     }
@@ -123,22 +126,75 @@ export function createOutline(
       collapse.focus({ preventScroll: true });
       restoreToggleFocus = false;
     }
-    for (const item of rows.values()) {
-      const sourceWidth = item.inner.offsetWidth,
-        sourceHeight = item.inner.scrollHeight;
+    const measurements = Array.from(rows.values(), (item) => ({
+      item,
+      sourceWidth: item.inner.offsetWidth,
+      sourceHeight: item.inner.scrollHeight,
+      width: item.visual.clientWidth,
+      height: item.visual.clientHeight,
+    }));
+    for (const { item, sourceWidth, sourceHeight, width, height } of measurements) {
       if (!sourceWidth || !sourceHeight) continue;
-      const scale = Math.min(
-        item.visual.clientWidth / sourceWidth,
-        item.visual.clientHeight / sourceHeight,
-      );
+      const scale = Math.min(width / sourceWidth, height / sourceHeight);
       item.inner.style.transform = `scale(${scale})`;
-      item.inner.style.left = (item.visual.clientWidth - sourceWidth * scale) / 2 + 'px';
-      item.inner.style.top = (item.visual.clientHeight - sourceHeight * scale) / 2 + 'px';
+      item.inner.style.left = (width - sourceWidth * scale) / 2 + 'px';
+      item.inner.style.top = (height - sourceHeight * scale) / 2 + 'px';
     }
   };
   const scheduleLayout = () => {
     if (!layoutFrame) layoutFrame = requestAnimationFrame(layout);
   };
+  let current: AFDocument | undefined,
+    selectedIndex = 0;
+  const renderPreviews = () => {
+    if (!current) return;
+    const wanted = new Set(
+      Array.from(rows.values())
+        .filter((item) => rows.size <= 8 || item.visible || item.index === selectedIndex)
+        .sort((a, b) => Math.abs(a.index - selectedIndex) - Math.abs(b.index - selectedIndex))
+        .slice(0, 8),
+    );
+    for (const item of rows.values()) {
+      if (!wanted.has(item)) {
+        if (item.controller) {
+          item.controller.destroy();
+          item.controller = undefined;
+          item.inner.replaceChildren();
+          item.signature = '';
+        }
+        item.inner.dataset.live = 'false';
+        continue;
+      }
+      if (item.signature === item.nextSignature) continue;
+      item.controller?.destroy();
+      const isolated = structuredClone(item.section),
+        frame = gridFrame(isolated.grid);
+      item.inner.style.width = frame.width + 'px';
+      item.visual.style.setProperty('--constructor-thumbnail-height', frame.height + 'px');
+      isolated.widgets.forEach((widget) => {
+        if (widget.type === 'button' && 'target' in widget.action)
+          widget.action = { type: 'link', href: '#' };
+      });
+      item.controller = renderDocument(
+        item.inner,
+        { ...current, pages: [isolated] },
+        { editing: true, slideOffset: item.index, slideCount: current.pages.length },
+      );
+      item.signature = item.nextSignature;
+      item.inner.dataset.live = 'true';
+    }
+    scheduleLayout();
+  };
+  const previewObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const item = Array.from(rows.values()).find((item) => item.row === entry.target);
+        if (item) item.visible = entry.isIntersecting;
+      }
+      renderPreviews();
+    },
+    { root: body, rootMargin: '160px' },
+  );
   const sizeObserver = new ResizeObserver(scheduleLayout);
   const visibilityObserver = new MutationObserver(scheduleLayout);
   visibilityObserver.observe(root, { attributes: true, attributeFilter: ['class'] });
@@ -164,6 +220,8 @@ export function createOutline(
     { signal: lifecycle.signal },
   );
   const update = (doc: AFDocument, active: number) => {
+    current = doc;
+    selectedIndex = active;
     kind = doc.kind;
     syncCollapsed();
     heading.textContent = doc.kind === 'page' ? 'Секции' : 'Слайды';
@@ -187,6 +245,7 @@ export function createOutline(
     for (const [id, item] of rows)
       if (!doc.pages.some((p) => p.id === id)) {
         item.controller?.destroy();
+        previewObserver.unobserve(item.row);
         sizeObserver.unobserve(item.visual);
         sizeObserver.unobserve(item.inner);
         item.row.remove();
@@ -269,12 +328,25 @@ export function createOutline(
             rows.get(p.id)?.button.focus({ preventScroll: true });
           }
         });
-        item = { row, button: b, inner, visual, signature: '', index };
+        item = {
+          row,
+          button: b,
+          inner,
+          visual,
+          signature: '',
+          nextSignature: '',
+          section: p,
+          visible: false,
+          index,
+        };
         rows.set(p.id, item);
+        previewObserver.observe(row);
         sizeObserver.observe(visual);
         sizeObserver.observe(inner);
       }
       item.index = index;
+      item.section = p;
+      item.nextSignature = signature;
       item.button.dataset.outlineIndex = String(index);
       item.button.setAttribute('aria-current', String(index === active));
       item.row.classList.toggle('is-current', index === active);
@@ -322,26 +394,10 @@ export function createOutline(
         menu.hidden = index !== active;
         menu.querySelector('summary')!.setAttribute('aria-label', `Действия: ${kind} «${title}»`);
       }
-      if (signature !== item.signature) {
-        item.controller?.destroy();
-        const isolated = structuredClone(p);
-        const frame = gridFrame(p.grid);
-        item.inner.style.width = frame.width + 'px';
-        item.visual.style.setProperty('--constructor-thumbnail-height', frame.height + 'px');
-        isolated.widgets.forEach((w) => {
-          if (w.type === 'button' && 'target' in w.action) w.action = { type: 'link', href: '#' };
-        });
-        item.controller = renderDocument(
-          item.inner,
-          { ...doc, pages: [isolated] },
-          { editing: true, slideOffset: index, slideCount: doc.pages.length },
-        );
-        item.signature = signature;
-      }
       if (body.children[index] !== item.row)
         body.insertBefore(item.row, body.children[index] ?? null);
     });
-    scheduleLayout();
+    renderPreviews();
   };
   return Object.assign(update, {
     destroy() {
@@ -351,6 +407,7 @@ export function createOutline(
       cancelAnimationFrame(layoutFrame);
       sizeObserver.disconnect();
       visibilityObserver.disconnect();
+      previewObserver.disconnect();
       rows.forEach((r) => r.controller?.destroy());
       rows.clear();
       host.remove();

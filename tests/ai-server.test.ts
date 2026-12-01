@@ -17,9 +17,11 @@ test('local service validates origin, budget, serial execution and forwards only
   let body='';for await(const b of req)body+=b;last=JSON.parse(body);if(memoryError){res.statusCode=500;res.end(JSON.stringify({error:'out of memory'}));return}busyResponse=true;await new Promise(r=>setTimeout(r,150));busyResponse=false;res.end(JSON.stringify({message:{content:'{"commands":[]}'},done_reason:'stop',prompt_eval_count:8,eval_count:8}));
  });
  const upstreamPort=await listen(upstream),probe=createServer(),port=await listen(probe);await new Promise<void>(r=>probe.close(()=>r()));const dir=await mkdtemp(join(tmpdir(),'af-ai-test-'));
- const child=spawn(process.execPath,['--import','tsx','apps/ai-server/src/ai-server.ts'],{windowsHide:true,stdio:'ignore',env:{...process.env,AF_AI_ENFORCE_LOCK:'0',AF_AI_PORT:String(port),AF_OLLAMA_PORT:String(upstreamPort),AF_AI_ARTIFACT_DIR:dir,AF_AI_STATE_DIR:dir}}),base=`http://127.0.0.1:${port}`;
+ const child=spawn(process.execPath,['--import','tsx','apps/ai-server/src/ai-server.ts'],{windowsHide:true,stdio:['ignore','ignore','pipe'],env:{...process.env,AF_AI_ENFORCE_LOCK:'0',AF_AI_PORT:String(port),AF_OLLAMA_PORT:String(upstreamPort),AF_AI_ARTIFACT_DIR:dir,AF_AI_STATE_DIR:dir}}),base=`http://127.0.0.1:${port}`;
+ let startupError='';child.stderr?.on('data',chunk=>startupError+=chunk.toString());
+ const exited=new Promise<void>(resolve=>child.once('exit',()=>resolve()));
  try{
-  for(let i=0;i<60;i++){try{if((await fetch(base+'/api/ai/status')).ok)break}catch{}await new Promise(r=>setTimeout(r,50))}
+  for(let i=0;i<60;i++){if(child.exitCode!==null)throw new Error('AI test service exited: '+startupError);try{if((await fetch(base+'/api/ai/status')).ok)break}catch{}await new Promise(r=>setTimeout(r,50))}
   assert.equal((await fetch(base+'/api/ai/health')).status,200);
   const mismatch=await (await fetch(base+'/api/ai/readiness')).json();
   assert.equal(mismatch.ready,false);
@@ -59,5 +61,5 @@ test('local service validates origin, budget, serial execution and forwards only
   assert.deepEqual(offline.ollama,{reachable:false});
   assert.match(offline.error,/Ollama недоступна/);
   assert.doesNotMatch(offline.error,/TypeError|fetch failed/);
- }finally{child.kill();await new Promise<void>(r=>child.once('exit',()=>r()));upstream.closeAllConnections();await new Promise<void>(r=>upstream.close(()=>r()));await rm(dir,{recursive:true,force:true})}
+ }finally{if(child.exitCode===null)child.kill();await exited;upstream.closeAllConnections();await new Promise<void>(r=>upstream.close(()=>r()));await rm(dir,{recursive:true,force:true})}
 });

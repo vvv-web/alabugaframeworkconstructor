@@ -1,5 +1,9 @@
 # Local AI assistant
 
+## Current content evaluation — November 30, 2026
+
+The unchanged 20-task acceptance set produced **15/20 technical passes and 14/20 usable drafts**. The separately frozen Mayak control set produced **6/6 technical and 4/6 editorial passes**; its responses were not used for subsequent tuning. The **18/20 content target remains unmet**. Evidence: `artifacts/completion-20261130/ai-verified/report.html` and `ai-control/report.html`. These are separate complete runs, reviewed from unedited responses; they are not author research. The model, digest and context remain pinned. Later sections preserve historical measurements.
+
 Before generation, the interface shows checking, preparation, ready or unavailable state. Generation requires confirmed readiness; failed checks can be retried. Result commands appear when a draft exists. On phones, «К результату и замечаниям» jumps to progress and issues. Current errors are brought into view; installation commands belong to administrator help.
 
 «Продолжить» appears while the outline awaits confirmation or generation is incomplete. Once the first section or slide is available, the review panel stays visible while you scroll through the draft. Use «Проверить черновик» to refresh the list of issues, then confirm that you reviewed the content and apply the draft. If applying is unavailable, the panel explains what is still needed.

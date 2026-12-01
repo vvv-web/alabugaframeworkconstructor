@@ -1,3 +1,4 @@
+import { openBlockCatalog } from './block-catalog-helper';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { chooseOption } from './choose-option';
@@ -96,7 +97,7 @@ test('corporate website safely replaces a composition and recovers data from a p
   await page.locator('#close-inspector').click();
   await chooseOption(page.locator('#device'), 'mobile');
   await expect(page.locator('#canvas')).toHaveCSS('width', '390px');
-  await page.locator('#add-widget').click();
+  await openBlockCatalog(page);
   await page.locator('#catalog').getByRole('button', { name: 'Материалы', exact: true }).click();
   const assets = page.locator('#catalog');
   await assets.locator('.asset-card').first().click();

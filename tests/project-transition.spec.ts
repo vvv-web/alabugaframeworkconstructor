@@ -28,7 +28,7 @@ for(const source of ['gallery','preview'] as const)test(`${source} stays intact 
  }
  await page.evaluate(()=>document.fonts.ready);const header=page.locator('.product-header'),before=(await header.boundingBox())!;
  // Cover both the project read and the later editor preferences read.
- await holdRead(page,source==='gallery'?'projects':'settings',source==='gallery'?id:'tutorial:'+id);
+ await holdRead(page,source==='gallery'?'projects':'settings',source==='gallery'?id:'tutorial');
  try{
   await page.getByRole('button',{name:'Редактировать',exact:true}).click();await expect.poll(()=>page.evaluate(()=>(window as any).transitionReadGate.pending.length)).toBeGreaterThan(0);
   await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));

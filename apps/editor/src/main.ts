@@ -770,7 +770,12 @@ export async function mountEditor(
     button(
       'Хранилище и материалы',
       () => {
-        storageDialog().addEventListener(
+        storageDialog(() => {
+          const trigger = root.querySelector<HTMLElement>('.storage-open');
+          return trigger?.getClientRects().length
+            ? trigger
+            : root.querySelector<HTMLElement>('.outline-toggle');
+        }).addEventListener(
           'close',
           () => {
             if (!session.signal.aborted) root.dispatchEvent(new Event('materials-changed'));

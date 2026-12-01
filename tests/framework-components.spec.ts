@@ -45,7 +45,7 @@ test('editor disclosures, dynamic select options and tutorial keep Framework sty
  await expect(page.locator('#pages')).toHaveValue('1');
  await page.locator('#page-settings-open').click();await expectFrameworkControls(page);
  const group=page.locator('#inspector summary').first();await expect(group).toHaveClass(/af-btn/);await expect(group).toHaveCSS('font-size','14px');
- await page.locator('#close-inspector').click();await page.locator('.project-menu>summary').click();await page.locator('.project-menu').getByRole('button',{name:'Режим знакомства',exact:true}).click();
+ await page.locator('#close-inspector').click();await page.locator('.project-menu>summary').click();await page.locator('.editor-help>summary').click();await page.locator('.editor-help').getByRole('button',{name:'Режим знакомства',exact:true}).click();
  const tutorial=page.locator('.author-tutorial');await expect(tutorial.locator('.tutorial-content')).toBeVisible();
  await expect(tutorial.getByRole('checkbox')).toHaveCount(0);await expect(tutorial.getByRole('button',{name:'Далее',exact:true})).toBeDisabled();
  await page.reload();await expect(tutorial.locator('.tutorial-progress')).toHaveText('Шаг 1 из 5');
@@ -60,8 +60,8 @@ test('AI upload, material selection and storage cleanup share Framework fields a
  const upload=dialog.locator('input[type=file]');await expect(upload).toBeEnabled();await upload.setInputFiles({name:'framework-check.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
  const material=dialog.locator('.ai-material [data-material^="asset:"]');await expect(material).toBeVisible();await material.check();await expect(material).toBeChecked();await material.uncheck();await expect(material).toHaveCSS('appearance','none');
  await expectFrameworkControls(page);await capture(page,'ai-materials',info.project.name);await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();
- if(!await page.locator('.project-menu').evaluate(n=>(n as HTMLDetailsElement).open))await page.locator('.project-menu>summary').click();
- await page.getByRole('button',{name:'Хранилище и материалы',exact:true}).click();const storage=page.getByRole('dialog',{name:'Хранилище и материалы',exact:true}),check=storage.getByRole('checkbox');
+ await page.getByRole('tab',{name:'Материалы',exact:true}).click();
+ await page.locator('.storage-open').click();const storage=page.getByRole('dialog',{name:'Хранилище и материалы',exact:true}),check=storage.getByRole('checkbox');
  await expect(check).toHaveCount(1);await expect(check).toHaveClass(/af-checkbox/);await expect(check.locator('..')).toHaveClass(/af-check/);
  await expectFrameworkControls(page);await check.check();await storage.getByRole('button',{name:'Удалить выбранные',exact:true}).click();await expect(check).toHaveCount(0);
 });

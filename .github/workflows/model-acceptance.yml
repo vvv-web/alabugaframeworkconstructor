@@ -15,6 +15,7 @@ jobs:
           node-version-file: .node-version
           registry-url: ${{ vars.ALABUGA_NPM_REGISTRY }}
       - run: node scripts/configure-registry.mjs
+        if: vars.ALABUGA_NPM_REGISTRY != ''
         env:
           ALABUGA_NPM_REGISTRY: ${{ vars.ALABUGA_NPM_REGISTRY }}
       - run: npm ci

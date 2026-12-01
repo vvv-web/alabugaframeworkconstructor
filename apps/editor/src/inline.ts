@@ -22,9 +22,9 @@ export function editable(
     node.replaceWith(shell);
     node = shell;
   }
-  const field = document.createElement('span');
+  const container = node,
+    field = document.createElement('span');
   field.textContent = node.textContent;
-  node.replaceChildren(field);
   node = field;
   node.contentEditable = 'plaintext-only';
   node.setAttribute('role', 'textbox');
@@ -32,10 +32,15 @@ export function editable(
   node.setAttribute('aria-multiline', String(multiline));
   node.classList.add('inline-editable');
   node.tabIndex = 0;
+  // Configure editing while detached: enabling it in the live tree walks the
+  // document's editing state once for every field in a large presentation.
+  container.replaceChildren(field);
   // Editing engines may expose a terminal caret line through innerText.
   const plainText = () => node.innerText.replace(/\r\n/g, '\n').replace(/\n$/, '');
   let group = uid('edit'),
-    before = plainText();
+    // The initial value is already plain text. innerText here forces layout
+    // after every inserted editing field when a large document first mounts.
+    before = node.textContent ?? '';
   node.addEventListener('focus', () => {
     group = uid('edit');
     before = plainText();

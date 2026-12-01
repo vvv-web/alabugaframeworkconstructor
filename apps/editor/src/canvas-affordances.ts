@@ -72,6 +72,7 @@ export function canvasAffordances(canvas: HTMLElement, signal: AbortSignal) {
     for (const box of boxes) {
       const bar = box.querySelector<HTMLElement>(':scope>.widget-tools');
       if (bar) {
+        bar.hidden = true;
         bar.dataset.controlsFor = box.dataset.widgetId;
         bar.setAttribute('role', 'toolbar');
         bar.setAttribute('aria-label', box.getAttribute('aria-label') ?? 'Действия блока');
@@ -90,17 +91,19 @@ export function canvasAffordances(canvas: HTMLElement, signal: AbortSignal) {
     const owner =
       boxes.find((box) => box.classList.contains('is-selected')) ??
       (focused && canvas.contains(focused) ? focused : active?.isConnected ? active : undefined);
+    // Read geometry before changing tool visibility. Reading again after every
+    // hidden slide's toolbar is removed forces layout hundreds of times.
+    const rectangles = new Map(boxes.map((box) => [box, box.getBoundingClientRect()]));
     const obstacles = [
-      ...boxes,
-      ...canvas.querySelectorAll<HTMLElement>(
-        '.af-heading,.af-slide__title,.section-insert button',
+      ...rectangles.values(),
+      ...Array.from(
+        canvas.querySelectorAll<HTMLElement>('.af-heading,.af-slide__title,.section-insert button'),
+        (node) => node.getBoundingClientRect(),
       ),
-    ]
-      .map((box) => box.getBoundingClientRect())
-      .filter((rect) => rect.width && rect.height);
+    ].filter((rect) => rect.width && rect.height);
     for (const box of boxes) {
       box.toggleAttribute('data-controls-active', box === owner);
-      const rect = box.getBoundingClientRect();
+      const rect = rectangles.get(box)!;
       if (!rect.width || !rect.height) {
         const hidden = bars.get(box);
         if (hidden) hidden.hidden = true;

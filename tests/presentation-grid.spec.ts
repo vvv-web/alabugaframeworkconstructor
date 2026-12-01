@@ -155,7 +155,7 @@ test('a saved revision restores the legacy grid after an explicit standard grid 
   await page.getByRole('button', { name: 'История версий', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'История версий', exact: true });
   await dialog
-    .getByRole('button', { name: /восстановить/ })
+    .getByRole('button', { name: /восстановить/i })
     .last()
     .click();
   await expect(dialog).toBeHidden();

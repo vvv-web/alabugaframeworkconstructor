@@ -1,6 +1,6 @@
 import type { AFDocument } from '@alabuga/framework/schema';
 import { el, button } from './ui';
-import { readSetting, writeSetting } from './storage';
+import { loadBrowserTutorial, readBrowserTutorial, writeBrowserTutorial } from './tutorial-storage';
 import { tutorialOverlay, type TutorialSpot } from './tutorial-overlay';
 import {
   initialTutorial,
@@ -12,17 +12,16 @@ import {
 } from './tutorial-progress';
 export type { TutorialState } from './tutorial-progress';
 
-export async function tutorialState(id: string) {
-  const stored = await readSetting<{ value: Partial<TutorialState> }>('tutorial:' + id);
-  return initialTutorial(stored?.value);
-}
+export const tutorialState = loadBrowserTutorial;
 
 /** Called only once the standalone preview has rendered successfully. */
 export async function recordTutorialPreview(id: string) {
-  const state = await tutorialState(id);
+  const stored = await readBrowserTutorial();
+  if (!stored || stored.projectId !== id) return;
+  const state = initialTutorial(stored);
   if (!state.enabled || state.current !== 4 || state.previewed) return;
   state.previewed = true;
-  await writeSetting('tutorial:' + id, state);
+  await writeBrowserTutorial(id, state);
 }
 
 type TutorialActions = {
@@ -105,10 +104,10 @@ export function tutorial(
     }
   };
   const save = () => {
-    const key = 'tutorial:' + id,
+    const projectId = id,
       snapshot = structuredClone(data);
     queue = queue
-      .then(() => writeSetting(key, snapshot))
+      .then(() => writeBrowserTutorial(projectId, snapshot))
       .then(() => {
         storageFeedback.textContent = '';
       })
@@ -268,6 +267,7 @@ export function tutorial(
   }
   function start() {
     if (loading || !actions.flush()) return;
+    if (data.current >= 5) data = initialTutorial();
     data.enabled = true;
     data.dismissed = false;
     data.section = Math.min(actions.section(), actions.document().pages.length - 1);
@@ -286,7 +286,9 @@ export function tutorial(
   controls.append(show, preview, exportHTML, quality);
   navigation.append(previous, next, skip, restart);
   header.append(el('span', 'af-badge', 'Режим знакомства'), progress, exit);
-  content.append(header, heading, description, feedback, controls, navigation);
+  const instructionBody = el('div', 'tutorial-instruction-body');
+  instructionBody.append(heading, description, feedback, controls);
+  content.append(header, instructionBody, navigation);
   panel.append(launcher, introduction, content, storageFeedback);
   const overlay = tutorialOverlay(
     root,

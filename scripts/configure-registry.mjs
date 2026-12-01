@@ -6,7 +6,7 @@ if(!registry.pathname.endsWith('/'))registry.pathname+='/';
 await writeFile('.npmrc',`registry=https://registry.npmjs.org/\n@alabuga:registry=${registry.href}\n`);
 try{
  const file='package-lock.json',lock=JSON.parse(await readFile(file,'utf8'));
- for(const [path,record]of Object.entries(lock.packages||{}))if(path.endsWith('node_modules/@alabuga/framework')&&record.version&&record.integrity)record.resolved=new URL(`@alabuga/framework/-/framework-${record.version}.tgz`,registry).href;
+ for(const [path,record]of Object.entries(lock.packages||{}))if(path.endsWith('node_modules/@alabuga/framework')&&record.version&&record.integrity&&!record.resolved?.startsWith('file:'))record.resolved=new URL(`@alabuga/framework/-/framework-${record.version}.tgz`,registry).href;
  await writeFile(file,JSON.stringify(lock,null,2)+'\n');
 }catch(error){if(error.code!=='ENOENT')throw error}
 console.log('Scoped registry configured: '+registry.href+' (archive integrity preserved)');

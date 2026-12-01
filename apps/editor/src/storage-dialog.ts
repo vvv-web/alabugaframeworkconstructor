@@ -1,6 +1,6 @@
 import { showDialog, libraryDialog, el, button } from './ui';
 import { inspectStorage, removeUnusedAssets } from './storage';
-export function storageDialog() {
+export function storageDialog(returnFocus?: () => HTMLElement | null | undefined) {
   const { dialog, body } = libraryDialog('Хранилище и материалы', 'product-dialog'),
     status = el('p'),
     list = el('div'),
@@ -72,7 +72,7 @@ export function storageDialog() {
   dialog.append(actions);
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
-  showDialog(dialog);
+  showDialog(dialog, returnFocus);
   void draw().catch((e) => (status.textContent = (e as Error).message));
   return dialog;
 }

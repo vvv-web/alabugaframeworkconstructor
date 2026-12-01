@@ -17,11 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version-file: .node-version, registry-url: '${{ vars.ALABUGA_NPM_REGISTRY }}'}
       - run: node -e "if(process.env.GITHUB_REF_NAME!=='v'+require('./package.json').version)process.exit(1)"
-      - run: node scripts/configure-registry.mjs "$ALABUGA_NPM_REGISTRY"
+      - run: if test -n "$ALABUGA_NPM_REGISTRY"; then node scripts/configure-registry.mjs "$ALABUGA_NPM_REGISTRY"; fi
       - run: npm install --global npm@11.17.0 && npm ci
       - run: npm test && npm run test:ai && npm run test:bootstrap && npm run test:compatibility && npm run build && npm run check:docs
       - run: npx playwright install --with-deps && npm run test:browser -- --workers=1 && npm run test:release
-      - run: node scripts/write-ci-npmrc.mjs
+      - run: if test -n "$ALABUGA_NPM_REGISTRY" && test -n "$NODE_AUTH_TOKEN"; then node scripts/write-ci-npmrc.mjs; fi
       - uses: docker/login-action@v3
         with: {registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}'}
       - name: Build and push a matching image pair

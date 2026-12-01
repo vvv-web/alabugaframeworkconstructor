@@ -1,3 +1,4 @@
+import { openBlockCatalog } from './block-catalog-helper';
 import {chooseNewProject} from './new-project-helper';
 import {chooseOption} from './choose-option';
 import {settledProperties,openGeometry} from './property-helper';
@@ -5,7 +6,7 @@ import {openEditor} from './open-editor';
 import {savedDocument} from './project-helper';
 import {test,expect} from '@playwright/test';
 const doc=savedDocument;
-test.beforeEach(async({page})=>{await openEditor(page);await page.locator('.project-menu summary').click();await chooseNewProject(page, 'new-page');await page.locator('#add-widget').click();await page.locator('[data-add=text]').click();await page.locator('#canvas .af-widget').hover();await page.getByRole('button',{name:'Настройки блока',exact:true}).click()});
+test.beforeEach(async({page})=>{await openEditor(page);await page.locator('.project-menu summary').click();await chooseNewProject(page, 'new-page');await openBlockCatalog(page);await page.locator('[data-add=text]').click();await page.locator('#canvas .af-widget').hover();await page.getByRole('button',{name:'Настройки блока',exact:true}).click()});
 test('autosave finishes after blur, unchanged events and apply',async({page})=>{
  const title=page.getByLabel('Название блока',{exact:true});await title.fill('Автосохранение');await expect.poll(async()=>(await doc(page)).pages[0].widgets[0].title).toBe('Автосохранение');await title.blur();await expect(page.locator('#save-state')).toHaveText('Сохранено');
  await chooseOption(page.getByLabel('Новый фрагмент',{exact:true}),'heading');await expect(page.locator('#save-state')).toHaveText('Сохранено');await settledProperties(page);await expect(page.locator('#save-state')).toHaveText('Сохранено');await page.locator('#close-inspector').click();await expect(page.locator('#inspector')).not.toBeVisible();

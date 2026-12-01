@@ -51,7 +51,7 @@
   padding-inline: var(--af-space-4);
   border-radius: 6px;
   background: var(--af-color-neutral-50);
-  color: var(--af-text-secondary);
+  color: var(--af-text-primary);
   font-size: 12px;
   font-weight: 600;
 }

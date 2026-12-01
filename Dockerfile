@@ -12,7 +12,7 @@ COPY apps/ai-server/package.json apps/ai-server/package.json
 ARG ALABUGA_NPM_REGISTRY
 ARG ALABUGA_ALLOW_DOCKER_REGISTRY=0
 COPY scripts/configure-registry.mjs scripts/configure-registry.mjs
-RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=true node scripts/configure-registry.mjs "$ALABUGA_NPM_REGISTRY" && npm ci
+RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=npmrc,target=/root/.npmrc if [ -n "$ALABUGA_NPM_REGISTRY" ]; then node scripts/configure-registry.mjs "$ALABUGA_NPM_REGISTRY"; fi && npm ci --maxsockets=1
 
 FROM dependencies AS development
 COPY . .
@@ -31,7 +31,7 @@ RUN npm run build
 FROM nginx:1.28.0-alpine AS web
 ARG APP_VERSION
 ARG VCS_REF
-LABEL org.opencontainers.image.version=$APP_VERSION org.opencontainers.image.revision=$VCS_REF org.opencontainers.image.source=https://github.com/vldsmelov/alabugaframework
+LABEL org.opencontainers.image.version=$APP_VERSION org.opencontainers.image.revision=$VCS_REF org.opencontainers.image.source=https://github.com/alexonderia/alabugaframeworkconstructor
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/site /usr/share/nginx/html
 EXPOSE 8080
@@ -40,7 +40,7 @@ HEALTHCHECK --interval=15s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.
 FROM node:24.19.0-bookworm-slim AS api
 ARG APP_VERSION
 ARG VCS_REF
-LABEL org.opencontainers.image.version=$APP_VERSION org.opencontainers.image.revision=$VCS_REF org.opencontainers.image.source=https://github.com/vldsmelov/alabugaframework
+LABEL org.opencontainers.image.version=$APP_VERSION org.opencontainers.image.revision=$VCS_REF org.opencontainers.image.source=https://github.com/alexonderia/alabugaframeworkconstructor
 WORKDIR /app
 COPY --from=build /app/apps/ai-server/dist ./
 RUN mkdir /state && chown node:node /state

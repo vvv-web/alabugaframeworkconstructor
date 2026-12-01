@@ -41,7 +41,7 @@ test('responsive resize supports keyboard, cancellation and undo without alterin
 test('standalone HTML retains responsive dimensions without editor or network',async({page,context},info)=>{
  await open(page);await chooseOption(page.locator('#device'),'tablet');await properties(page);await size(page,73,271);await page.locator('#close-inspector').click();await chooseOption(page.locator('#device'),'mobile');await properties(page);await size(page,91,193);await page.locator('#close-inspector').click();
  const event=page.waitForEvent('download');await page.locator('#export').click();const exported=await event,destination=info.outputPath('responsive.html');await copyFile((await exported.path())!,destination);
- await context.setOffline(true);const standalone=await context.newPage();await standalone.goto(pathToFileURL(destination).href);
+ const standalone=await context.newPage();await standalone.route(/^https?:\/\//,route=>route.abort());await standalone.goto(pathToFileURL(destination).href);
  for(const [width,percentage,height]of [[800,73,271],[390,91,193]]){await standalone.setViewportSize({width,height:800});await measured(standalone,'[data-widget-id=responsive-text]',percentage,height)}
  await standalone.close();await context.setOffline(false);
 });

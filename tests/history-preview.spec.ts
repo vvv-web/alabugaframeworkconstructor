@@ -6,6 +6,7 @@ for (const kind of ['page', 'presentation'] as const) {
   test(`${kind}: a revision can be previewed without editing and restored after inspection`, async ({
     page,
   }) => {
+    test.slow(); // Create, load and inspect two standalone previews, then restore the populated document.
     await page.setViewportSize({ width: kind === 'page' ? 390 : 1440, height: 900 });
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));

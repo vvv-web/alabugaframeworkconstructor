@@ -18,7 +18,7 @@ try{
  for(const width of [390,768,1440,1920]){await page.setViewportSize({width,height:1000});await page.goto(base+'/demo/');await page.screenshot({path:resolve(out,`demo-${width}.png`),fullPage:true});report.screens.push(width)}
  await page.setViewportSize({width:1440,height:1000});
  for(const kind of ['page','presentation']){
-  await page.goto(base+'/demo/');await page.getByRole('button',{name:kind==='page'?'Редактировать образец сайта':'Редактировать образец презентации',exact:true}).click();await expect(page.locator('#save-state')).toHaveText('Сохранено в браузере');
+  await page.goto(base+'/demo/');await page.getByRole('button',{name:kind==='page'?'Редактировать образец сайта':'Редактировать образец презентации',exact:true}).click();await expect(page.locator('#save-state')).toHaveText('Сохранено');
   await page.screenshot({path:resolve(out,`${kind}-editor.png`)});
   const download=page.waitForEvent('download');await page.locator('#export').click();const path=resolve(out,kind+'.html');await(await download).saveAs(path);
   const offline=await browser.newPage({viewport:{width:1600,height:1000},reducedMotion:'reduce'});await offline.route(/^https?:\/\//,r=>r.abort());await offline.goto(pathToFileURL(path).href);

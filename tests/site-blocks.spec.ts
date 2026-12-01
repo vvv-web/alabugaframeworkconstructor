@@ -1,3 +1,4 @@
+import { openBlockCatalog } from './block-catalog-helper';
 import {chooseNewProject} from './new-project-helper';
 import {chooseOption} from './choose-option';
 import {openGeometry,widgetTools} from './property-helper';
@@ -24,14 +25,14 @@ test('header and footer are editable landmarks and survive export',async({page},
   await expect(page.locator('header.af-page nav .af-prose')).toHaveCSS('justify-content','flex-start');
 });
 test('place a block right of center and align its contents independently',async({page},info)=>{
-  await page.locator('#add-widget').click();await page.locator('[data-add="text"]').click();await page.locator('#canvas .af-widget').hover();await page.getByRole('button',{name:'Настройки блока',exact:true}).click();
+  await openBlockCatalog(page);await page.locator('[data-add="text"]').click();await page.locator('#canvas .af-widget').hover();await page.getByRole('button',{name:'Настройки блока',exact:true}).click();
   await openGeometry(page);await page.getByLabel('Ширина',{exact:true}).fill('3');await expect.poll(async()=>(await doc(page)).pages[0].widgets[0].position.width).toBe(3);await page.getByRole('button',{name:'Справа',exact:true}).click();await expect.poll(async()=>(await doc(page)).pages[0].widgets[0].position.col).toBe(22);
   await page.getByLabel('Смещение блока по горизонтали',{exact:true}).fill('16');await page.locator('.property-group[data-setting=style] > summary').click();await chooseOption(page.getByLabel('Выравнивание текста',{exact:true}),'center');await expect.poll(async()=>(await doc(page)).pages[0].widgets[0].position.col).toBe(16);await expect(page.locator('#canvas .af-widget')).toHaveCSS('text-align','center');
   await page.locator('#close-inspector').click();const box=await page.locator('#canvas .af-widget').boundingBox(),panel=await page.locator('#canvas .af-panel').boundingBox();expect(box!.x).toBeGreaterThan(panel!.x+panel!.width/2);
   const event=page.waitForEvent('download');await page.locator('#export').click();const download=await event,path=info.outputPath('offset.html');await download.saveAs(path);await page.goto(pathToFileURL(path).href);await expect(page.locator('.af-widget')).toHaveCSS('grid-column','16 / span 3');await expect(page.locator('.af-widget')).toHaveCSS('text-align','center');
 });
 test('selected tools stay visible while unselected tools follow hover and keyboard focus',async({page})=>{
-  for(const width of [1440,1000]){await page.setViewportSize({width,height:900});if(!(await page.locator('#canvas .af-widget').count())){await page.locator('#add-widget').click();await page.locator('[data-add="metric"]').click()}
+  for(const width of [1440,1000]){await page.setViewportSize({width,height:900});if(!(await page.locator('#canvas .af-widget').count())){await openBlockCatalog(page);await page.locator('[data-add="metric"]').click()}
     const box=page.locator('#canvas .af-widget').first(),bar=await widgetTools(page,box);
     await box.click({position:{x:4,y:4}});await page.mouse.move(1,1);await expect(bar).toBeVisible();
     await page.locator('#page-settings-open').click();await page.locator('#close-inspector').click();await expect(box).not.toHaveClass(/is-selected/);
@@ -41,8 +42,8 @@ test('selected tools stay visible while unselected tools follow hover and keyboa
 
 test('select and drag a block in a different section',async({page})=>{
   await page.setViewportSize({width:1440,height:1600});
-  await page.locator('#add-widget').click();await page.locator('[data-add="metric"]').click();
-  await page.locator('#end-add .insert-button').click();await page.locator('[data-template="blank"]').click();await page.locator('#page-settings-open').click();await chooseOption(page.getByLabel('Высота секции',{exact:true}),'fixed');await page.locator('#close-inspector').click();await page.locator('#add-widget').click();await page.locator('[data-add="metric"]').click();
+  await openBlockCatalog(page);await page.locator('[data-add="metric"]').click();
+  await page.locator('#end-add .insert-button').click();await page.locator('[data-template="blank"]').click();await page.locator('#page-settings-open').click();await chooseOption(page.getByLabel('Высота секции',{exact:true}),'fixed');await page.locator('#close-inspector').click();await openBlockCatalog(page);await page.locator('[data-add="metric"]').click();
   await page.locator('#canvas .af-widget').first().click();
   const section=page.locator('#canvas .af-page').nth(1),box=section.locator('.af-widget').first();await box.click({position:{x:4,y:4}});await box.evaluate(n=>n.scrollIntoView({block:'center'}));
   const handle=await box.boundingBox(),panel=await section.locator('.af-panel').boundingBox();expect(handle!.y+253).toBeLessThan(1600);
@@ -54,7 +55,7 @@ test('select and drag a block in a different section',async({page})=>{
 test('new site cards center their content and keep the selected frame next to the card',async({page},info)=>{
   await page.setViewportSize({width:1487,height:1058});
   for(const type of ['button','metric','gallery']){
-    await page.locator('#add-widget').click();
+    await openBlockCatalog(page);
     await page.locator(`[data-add="${type}"]`).click();
     await expect(page.locator(`#canvas .af-widget--${type}`)).toHaveCSS('text-align','center');
   }

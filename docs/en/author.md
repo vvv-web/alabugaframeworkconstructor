@@ -10,6 +10,8 @@ In the editor, File beside the project name contains project creation, JSON impo
 
 ## Guided learning mode
 
+The learning offer appears once in this browser. Progress, dismissal and completion are shared across projects; creating or opening another project does not restart the guide. Launch it manually from Help to resume the current step in the selected project, or start again after completion. Another browser or profile has separate state.
+
 Choose «Режим знакомства» (Guided learning mode) from the help menu at the bottom of the editor. Five tasks cover text, layout, images, element styling, and preview with HTML export. The guide opens and highlights the relevant control. Next unlocks after an actual change. Empty projects are guided to add the missing block. Skipping a task does not mark it complete.
 
 The instruction floats above the editor beside the relevant field. The background is dimmed and interaction is limited to the current task. Guidance stays visible during scrolling and above material libraries, layout dialogs and select menus. Exit at the top of the instruction and Escape remain available at any time, including inside dialogs and with invalid fields. Exit saves progress and closes task dialogs; use the same menu command to resume.

@@ -1,3 +1,4 @@
+import { openBlockCatalog } from './block-catalog-helper';
 import {chooseNewProject} from './new-project-helper';
 import {settledProperties,openGeometry,widgetTools} from './property-helper';
 import {openEditor} from './open-editor';
@@ -7,23 +8,28 @@ import axe from 'axe-core';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 const draft=savedDocument;
-async function newDocument(page:any,id='new-page'){await page.locator('.project-menu summary').click();await page.locator('#'+id).click()}
-async function add(page:any,type:string,settings=true){await page.locator('#add-widget').click();await page.locator('[data-add="'+type+'"]').click();if(settings&&!(await page.locator('#inspector').isVisible())){await page.locator('.is-selected').hover();await page.locator('.canvas-widget-tools>.widget-tools:not([hidden])').getByRole('button',{name:'Настройки блока',exact:true}).click()}}
+async function newDocument(page:any,id='new-page'){
+ if(id!=='new-page'){await chooseNewProject(page,id);return;}
+ const grid={columns:12,rowHeight:64,gap:16};
+ await page.locator('#open').setInputFiles({name:'legacy-grid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schemaVersion:3,kind:'page',title:'Legacy grid regression',templateInfo:{documentGrid:grid},pages:[{id:'legacy-grid',title:'',grid,widgets:[]}]}))});
+ await expect(page.locator('#project-name')).toHaveValue('Legacy grid regression');
+}
+async function add(page:any,type:string,settings=true){await openBlockCatalog(page);await page.locator('[data-add="'+type+'"]').click();if(settings&&!(await page.locator('#inspector').isVisible())){await page.locator('.is-selected').hover();await page.locator('.canvas-widget-tools>.widget-tools:not([hidden])').getByRole('button',{name:'Настройки блока',exact:true}).click()}}
 test.beforeEach(async({page})=>{await openEditor(page);await newDocument(page)});
 test('add, edit, reject overlap, undo, duplicate, delete and restore draft',async({page})=>{
   await add(page,'text');await page.getByLabel('Название блока',{exact:true}).fill('Мой текст');await page.getByRole('textbox',{name:'Текст',exact:true}).fill('Текст проекта');await settledProperties(page);
-  await expect(page.locator('#canvas')).toContainText('Текст проекта');await openGeometry(page);await page.getByLabel('Ширина',{exact:true}).fill('2');await settledProperties(page);expect((await draft(page)).pages[0].widgets[0].position.width).toBe(2);
-  await add(page,'metric');await openGeometry(page);await page.getByLabel('Колонка',{exact:true}).fill('1');await settledProperties(page);await expect(page.locator('#status')).toContainText('Пересечение');expect((await draft(page)).pages[0].widgets[1].position.col).toBe(3);
+  await expect(page.locator('#canvas')).toContainText('Текст проекта');await openGeometry(page);await page.getByLabel('Ширина',{exact:true}).fill('5');await expect.poll(async()=>(await draft(page)).pages[0].widgets[0].position.width).toBe(5);
+  await add(page,'metric');await openGeometry(page);await page.getByLabel('Колонка',{exact:true}).fill('1');await settledProperties(page);await expect(page.locator('#status')).toContainText('Пересечение');expect((await draft(page)).pages[0].widgets[1].position.col).toBe(6);
   await page.locator('#undo').click();await expect(page.locator('#canvas .af-widget')).toHaveCount(1);await page.locator('#redo').click();await expect(page.locator('#canvas .af-widget')).toHaveCount(2);
   await page.locator('#close-inspector').click();await page.locator('#canvas .af-widget').first().click({position:{x:4,y:4}});await (await widgetTools(page,page.locator('#canvas .af-widget').first())).getByRole('button',{name:'Настройки блока',exact:true}).click();await page.getByRole('button',{name:'Дублировать',exact:true}).click();await expect(page.locator('#canvas .af-widget')).toHaveCount(3);await page.getByRole('button',{name:'Удалить блок',exact:true}).click();await expect(page.locator('#canvas .af-widget')).toHaveCount(2);
   await page.reload();await expect(page.locator('#canvas')).toContainText('Текст проекта');await expect(page.locator('#canvas .af-widget')).toHaveCount(2);
 });
 test('pointer and keyboard placement snap to grid',async({page})=>{
-  await add(page,'metric',false);let handle=page.getByRole('button',{name:'Переместить блок',exact:true});await handle.focus();await page.keyboard.press('ArrowRight');expect((await draft(page)).pages[0].widgets[0].position.col).toBe(2);
-  const panel=page.locator('#canvas .af-panel'),rect=await panel.boundingBox(),start=await handle.boundingBox();const step=(rect!.width+16)/12;
-  await page.mouse.move(start!.x+13,start!.y+13);await page.mouse.down();await page.mouse.move(start!.x+13+step,start!.y+13+80,{steps:8});await page.mouse.up();
-  expect((await draft(page)).pages[0].widgets[0].position).toMatchObject({col:3,row:2});
-  await page.getByRole('button',{name:'Изменить размер блока',exact:true}).focus();await page.keyboard.press('ArrowDown');expect((await draft(page)).pages[0].widgets[0].position.height).toBe(3);
+  await add(page,'metric',false);const handle=page.locator('#canvas .af-widget--metric'),initialHeight=(await draft(page)).pages[0].widgets[0].position.height;await handle.focus();await page.keyboard.press('ArrowRight');expect((await draft(page)).pages[0].widgets[0].position.col).toBe(2);
+  const panel=page.locator('#canvas .af-panel'),grid=(await draft(page)).pages[0].grid,start=await handle.boundingBox();const step=await panel.evaluate((node,grid)=>{const scale=node.getBoundingClientRect().width/(node as HTMLElement).offsetWidth,firstRow=parseFloat(getComputedStyle(node).gridTemplateRows);return{x:((node as HTMLElement).clientWidth+grid.gap)/grid.columns*scale,y:(firstRow+grid.gap)*scale}},grid);
+  await page.mouse.move(start!.x+32,start!.y+32);await page.mouse.down();await page.mouse.move(start!.x+32+step.x,start!.y+32+step.y,{steps:8});await page.mouse.up();
+  await expect.poll(async()=>(await draft(page)).pages[0].widgets[0].position).toMatchObject({col:3,row:2});
+  await page.getByRole('button',{name:'Изменить размер блока',exact:true}).focus();await page.keyboard.press('ArrowDown');expect((await draft(page)).pages[0].widgets[0].position.height).toBe(initialHeight+1);
 });
 test('project roundtrip and invalid import retain document',async({page},info)=>{
   await add(page,'calendar');const event=page.waitForEvent('download');await page.locator('.project-menu summary').click();await page.locator('#save').click();const file=await event;const path=info.outputPath('project.json');await file.saveAs(path);

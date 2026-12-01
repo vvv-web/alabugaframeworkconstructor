@@ -2,12 +2,11 @@
 
 [English](README.en.md) · [Руководство](docs/ru/start.md) · [Разделение проектов](docs/split-implementation.ru.md)
 
-Визуальный конструктор сайтов и презентаций с локальными проектами, автономным HTML и дополнительным ИИ. Текущий репозиторий и его история сохраняются: https://github.com/vldsmelov/alabugaframework. Framework выделен в https://github.com/alexonderia/alabuga-framework и устанавливается как точная npm-зависимость. Его исходники и сборка не требуются.
+Визуальный конструктор сайтов и презентаций с локальными проектами, автономным HTML и дополнительным ИИ. Репозиторий Constructor: https://github.com/alexonderia/alabugaframeworkconstructor. Framework выделен в https://github.com/alexonderia/alabuga-framework и устанавливается как точная npm-зависимость. Его исходники и сборка не требуются.
 
-Node.js 24.19.0, npm 11.17.0. Настройте scoped registry и read token в пользовательском npm config:
+Node.js 24.19.0, npm 11.17.0. Текущий Framework закреплён готовым архивом в `vendor/`; для установки этой версии частный реестр и read token не нужны:
 
 ```sh
-node scripts/configure-registry.mjs https://YOUR_REGISTRY/
 npm ci
 npm run dev
 ```
@@ -18,11 +17,11 @@ npm run dev
 
 Ссылка «Справочник Framework» на демонстрационной странице открывает самостоятельный сайт Framework с поиском, компонентами и живыми примерами. Локальный адрес — http://127.0.0.1:4391/; сайт запускается из репозитория Framework командой `docker compose -f compose.docs.yaml up --build -d`. Для другого адреса задайте `VITE_FRAMEWORK_DOCS_URL` перед запуском Vite или сборкой web-образа; в Actions используется repository variable `FRAMEWORK_DOCS_URL`. Подробные руководства Constructor доступны по `/docs/ru/start.html`: автор, проекты, ИИ, подбор оформления, API, хранение, эксплуатация и проверка качества. Прежний `/demo/guide.html` открывает руководство автора. Разделы «Локальный ИИ» и «Проекты и материалы» в справочнике Framework ведут к этим руководствам.
 
-Для Docker настройте `ALABUGA_NPM_REGISTRY` и `ALABUGA_NPMRC_FILE` по `.env.example`. Выполните `npm run docker:build`, затем `docker compose up -d --no-build --wait web api`. Проверьте сервисы командой `npm run diagnose -- --require-api`. Варианты подключения Ollama и справочника описаны в [руководстве по эксплуатации](docs/ru/operations.md).
+Для Docker выполните `npm run docker:build`, затем `docker compose up -d --no-build --wait web api`. Параметры `ALABUGA_NPM_REGISTRY` и `ALABUGA_NPMRC_FILE` нужны при выборе опубликованной приватной зависимости. Проверьте сервисы командой `npm run diagnose -- --require-api`. Варианты подключения Ollama и справочника описаны в [руководстве по эксплуатации](docs/ru/operations.md).
 
 Проверки: `npm test`, `npm run test:ai`, `npm run test:bootstrap`, `npm run build`, `npm run check:docs`, `npm run test:compatibility`, `npm run test:browser`, `npm run test:release`. Установите браузеры через `npx playwright install`; для локального Chrome доступна переменная AF_BROWSER_CHANNEL=chrome. GPU-приёмка выполняется отдельно.
 
-IndexedDB alabuga-workspace обновляется до версии 3 с сохранением данных баз 1–2. Поддерживаются документы схем 1–5: прежние схемы 1–3 нормализуются в 3, адаптивные размеры используют 4, настройки подписи и номера слайда — 5. Файлы проекта версий 1–3 и прежние файлы без версии читаются; новая переносимая оболочка остаётся версии 3. Неизвестные будущие версии отклоняются до сохранения. Сохраняйте origin: изменение протокола, домена или порта не переносит браузерные проекты. Резервная копия проекта — переносимый редактируемый JSON с материалами; HTML — готовый результат. Docker volumes проекты не содержат.
+IndexedDB alabuga-workspace обновляется до версии 3 с сохранением данных баз 1–2. Поддерживаются документы схем 1–7: прежние схемы 1–3 нормализуются в 3, адаптивные размеры используют 4, настройки подписи и номера слайда — 5, явные рамки сетки и адаптивные колонки — 6, точная свободная геометрия — 7. Файлы проекта версий 1–3 и прежние файлы без версии читаются; новая переносимая оболочка остаётся версии 3. Неизвестные будущие версии отклоняются до сохранения. Сохраняйте origin: изменение протокола, домена или порта не переносит браузерные проекты. Резервная копия проекта — переносимый редактируемый JSON с материалами; HTML — готовый результат. Docker volumes проекты не содержат.
 
 Framework обновляется отдельным PR с точной версией и lock-файлом. Публикация библиотеки не выпускает Constructor. Откат приложения — предыдущая согласованная пара AF_WEB_IMAGE/AF_API_IMAGE, `docker compose up -d --no-build web api`; volumes сохраняются.
 

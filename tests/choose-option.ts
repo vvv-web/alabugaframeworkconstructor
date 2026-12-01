@@ -10,7 +10,8 @@ export async function chooseOption(locator:Locator,value:string){
  },value);
  const box=select.locator('..');
  const control=box.getByRole('combobox');
- if(await control.count()){
+ if(await select.evaluate(node=>node.classList.contains('af-select'))){
+  await expect(control).toBeVisible();
   await control.click();await box.getByRole('option',{name:label,exact:true}).click();
  }else await select.selectOption(value);
  await expect(select).toHaveValue(value);

@@ -177,7 +177,7 @@ export function tutorialOverlay(
         const leftSpace = anchor.left - x - edge - gap,
           rightSpace = x + width - edge - anchor.right - gap,
           sideWidth = Math.min(cardWidth, Math.max(leftSpace, rightSpace));
-        if (sideWidth >= 280) {
+        if (sideWidth >= (spot.interactive === false ? 200 : 280)) {
           panel.style.width = sideWidth + 'px';
           const actualHeight = Math.min(panel.getBoundingClientRect().height, height - edge * 2);
           left = leftSpace >= rightSpace ? anchor.left - gap - sideWidth : anchor.right + gap;

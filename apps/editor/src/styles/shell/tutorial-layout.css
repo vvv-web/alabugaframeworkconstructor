@@ -3,6 +3,7 @@
   margin-bottom: var(--af-space-8);
 }
 .author-tutorial .tutorial-content,
+.author-tutorial .tutorial-instruction-body,
 .author-tutorial .tutorial-introduction {
   display: flex;
   flex-direction: column;
@@ -47,6 +48,19 @@
   overscroll-behavior: contain;
   margin: 0;
   scroll-padding-top: var(--af-space-64);
+}
+.tutorial-floating .tutorial-content {
+  max-height: inherit;
+  overflow: hidden;
+}
+.tutorial-floating .tutorial-instruction-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tutorial-floating .tutorial-header,
+.tutorial-floating .tutorial-navigation {
+  flex-shrink: 0;
 }
 .tutorial-overlay {
   position: fixed;

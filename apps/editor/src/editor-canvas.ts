@@ -64,7 +64,7 @@ export class EditorCanvas {
     this.sectionNotice.hidden = true;
     this.sectionNotice.setAttribute('aria-hidden', 'true');
     elements.toolbar.querySelector('.section-toolbar')!.append(this.sectionNotice);
-    for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown'])
+    for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'resize'])
       window.addEventListener(type, () => cancelAnimationFrame(this.viewportFrame), {
         capture: true,
         passive: true,

@@ -88,6 +88,7 @@ for (const kind of ['page', 'presentation'] as const) {
   test(`${kind}: common grid updates existing sections, local override can be removed and persists on reload`, async ({
     page,
   }) => {
+    test.slow(); // Several whole-document grid changes, reload and undo on a populated showcase.
     const grid = await setup(page, kind),
       count = kind === 'page' ? 6 : 4;
     await expect(grid.getByLabel('Колонки', { exact: true })).toHaveValue('20');

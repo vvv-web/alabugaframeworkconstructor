@@ -15,6 +15,14 @@ async function openProject(page:Page){
 }
 
 async function menuAction(page:Page,name:string){
+ if(name==='Хранилище и материалы'){
+  const materials=page.getByRole('tab',{name:'Материалы',exact:true});
+  if(!await materials.isVisible())await page.locator('.outline-toggle').click();
+  await materials.click();
+  await page.locator('.storage-open').click();
+  return;
+ }
+ if(name==='История версий'){await page.locator('.history-open').click();return;}
  if(!await page.locator('.project-menu').evaluate(n=>(n as HTMLDetailsElement).open))await page.locator('.project-menu>summary').click();
  await page.getByRole('button',{name,exact:true}).click();
 }
@@ -70,7 +78,7 @@ test('storage keeps close and deletion visible with long names and many material
  await checkLayout(page,dialog,'storage',info.project.name);
  const selected=dialog.locator(`input[value="${ids[0]}"]`);await selected.check();await expect(remove).toBeEnabled();await remove.click();
  await expect(selected).toHaveCount(0);await expect(dialog.getByRole('status')).toContainText('Удалено материалов: 1');await expect(remove).toBeDisabled();
- await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(page.getByRole('button',{name:'Хранилище и материалы',exact:true})).toBeFocused();
+ await dialog.getByRole('button',{name:'Закрыть',exact:true}).click();await expect(page.locator('.outline-toggle')).toBeFocused();
  await menuAction(page,'Хранилище и материалы');await expect(page.locator('.storage-asset')).toHaveCount(total-1);
 });
 
@@ -84,10 +92,10 @@ test('long history scrolls below its heading and restores a revision with undo',
   };
  }),doc);
  await menuAction(page,'История версий');const dialog=page.getByRole('dialog',{name:'История версий',exact:true});
- await expect(dialog.getByRole('button',{name:/восстановить/})).toHaveCount(20);
+ await expect(dialog.getByRole('button',{name:/восстановить/i})).toHaveCount(20);
  await checkLayout(page,dialog,'history',info.project.name);
  await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'История версий',exact:true})).toBeFocused();
- await menuAction(page,'История версий');await page.getByRole('dialog').getByRole('button',{name:/восстановить/}).first().click();
+ await menuAction(page,'История версий');await page.getByRole('dialog').getByRole('button',{name:/восстановить/i}).first().click();
  await expect(page.locator('#project-name')).toHaveValue('Версия 19');await page.locator('#undo').click();await expect(page.locator('#project-name')).toHaveValue('Моя страница');
 });
 

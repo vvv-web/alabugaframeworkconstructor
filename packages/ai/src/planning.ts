@@ -33,3 +33,22 @@ export function requestedComposition(prompt:string){
  if(/текстов|объясни/i.test(form))return 'text';
  return undefined;
 }
+
+/** Keep compared subjects from the request, preferring their spelling in the source. */
+export function comparisonSubjects(task:string,sources:string){
+ const match=task.match(/(?:сравни(?:те)?|сравнение)\s+(.+?)\s+и\s+(.+?)(?:[.!?]|$)/i);
+ if(!match)return [];
+ const subjects=match.slice(1).map(value=>value.replace(/\s+по\s+.+$/i,'').trim());
+ if(subjects.some(subject=>!subject||subject.length>40))return [];
+ return subjects.map(subject=>{
+  if(!/^[\p{L}]+$/u.test(subject))return subject;
+  const stem=subject.toLocaleLowerCase().slice(0,subject.length>5?-2:-1);
+  const name=sourceFacts(sources).map(f=>f.text.match(/^([\p{L}]+)/u)?.[1]).find(word=>word?.toLocaleLowerCase().startsWith(stem));
+  return name??subject;
+ });
+}
+
+export function requestedTopics(prompt:string,count:number){
+ const topics=prompt.split(':').slice(1).join(':').replace(/[.!]$/,'').split(',').map(t=>t.trim()).filter(Boolean);
+ return topics.length===count?topics:[];
+}

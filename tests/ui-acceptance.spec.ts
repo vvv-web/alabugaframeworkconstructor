@@ -1,3 +1,4 @@
+import { openBlockCatalog, blockCatalogOpener } from './block-catalog-helper';
 import {test,expect,type Page} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import axe from 'axe-core';
@@ -16,11 +17,11 @@ async function expectAccessible(page:Page){
 test.beforeEach(async({page})=>openRelease(page));
 
 test('catalog keyboard wraps both ends and restores its invoking button',async({page})=>{
- await page.locator('#add-widget').click();const dialog=page.locator('#catalog'),first=page.locator('#close-catalog'),last=dialog.locator('#palette button').last();
+ await openBlockCatalog(page);const dialog=page.locator('#catalog'),first=page.locator('#close-catalog'),last=dialog.locator('#palette > button').last();
  await first.focus();await page.keyboard.press('Shift+Tab');await expect(last).toBeFocused();await page.keyboard.press('Tab');await expect(first).toBeFocused();
- await page.keyboard.press('Escape');await expect(page.locator('#add-widget')).toBeFocused();
+ await page.keyboard.press('Escape');await expect(blockCatalogOpener(page)).toBeFocused();
  // A static dialog is reused; reopening must not retain a stale key handler.
- await page.locator('#add-widget').click();await first.focus();await page.keyboard.press('Shift+Tab');await expect(last).toBeFocused();await page.keyboard.press('Escape');
+ await openBlockCatalog(page);await first.focus();await page.keyboard.press('Shift+Tab');await expect(last).toBeFocused();await page.keyboard.press('Escape');
 });
 
 test('compact actions fit narrow screens and text spacing without covering the page end',async({page})=>{
@@ -75,11 +76,11 @@ test('a short landscape viewport keeps canvas commands compact and panels access
 });
 
 test('catalog and material descriptions inherit readable button states',async({page})=>{
- await page.setViewportSize({width:390,height:390});await page.locator('#add-widget').click();
+ await page.setViewportSize({width:390,height:390});await openBlockCatalog(page);
  for(const type of ['text','cards','gallery']){await page.locator(`[data-add=${type}]`).hover();await expectAccessible(page)}
- await page.keyboard.press('Escape');await expect(page.locator('#add-widget')).toBeFocused();
+ await page.keyboard.press('Escape');await expect(blockCatalogOpener(page)).toBeFocused();
  await page.setViewportSize({width:1440,height:1000});await page.locator('#page-settings-open').click();
- await page.locator('#add-widget').click();
+ await openBlockCatalog(page);
  await page.locator('#catalog').getByRole('button',{name:'Материалы',exact:true}).click();
  await page.locator('.asset-card').first().hover();await expectAccessible(page);
  await page.keyboard.press('Escape');await expect(page.locator('#inspector')).toBeVisible();

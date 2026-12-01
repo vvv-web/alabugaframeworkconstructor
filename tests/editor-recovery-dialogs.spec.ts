@@ -1,3 +1,4 @@
+import { openBlockCatalog, blockCatalogOpener } from './block-catalog-helper';
 import {test,expect,type Page,type Locator,type BrowserContext} from '@playwright/test';
 import {readFile,mkdir} from 'node:fs/promises';
 import axe from 'axe-core';
@@ -56,10 +57,10 @@ async function failWrites(page:Page,store:string){
 async function restoreWrites(page:Page){await page.evaluate(()=>(window as any).restoreDialogWrites())}
 
 test('block catalog keeps close visible and reusable after adding and undoing',async({page},info)=>{
- await fixture(page);const before=await savedDocument(page);await page.locator('#add-widget').click();const dialog=page.getByRole('dialog',{name:'Добавить блок',exact:true});
- await geometry(page,dialog,'blocks',info.project.name);await expect(dialog.locator('#templates')).toBeHidden();await expect(dialog.locator('#catalog-theme-field')).toBeHidden();await page.keyboard.press('Escape');await expect(page.locator('#add-widget')).toBeFocused();
- await page.locator('#add-widget').click();await dialog.locator('[data-add=calendar]').click();await expect(dialog).not.toBeVisible();expect((await savedDocument(page)).pages[0].widgets).toHaveLength(before.pages[0].widgets.length+1);
- await page.locator('#undo').click();expect((await savedDocument(page)).pages[0]).toEqual(before.pages[0]);await page.locator('#add-widget').click();await expect(dialog.locator('[data-add=calendar]')).toHaveCount(1);await dialog.locator('#close-catalog').click();await expect(page.locator('#add-widget')).toBeFocused();
+ await fixture(page);const before=await savedDocument(page);await openBlockCatalog(page);const dialog=page.getByRole('dialog',{name:'Добавить блок',exact:true});
+ await geometry(page,dialog,'blocks',info.project.name);await expect(dialog.locator('#templates')).toBeHidden();await expect(dialog.locator('#catalog-theme-field')).toBeHidden();await page.keyboard.press('Escape');await expect(blockCatalogOpener(page)).toBeFocused();
+ await openBlockCatalog(page);await dialog.locator('[data-add=calendar]').click();await expect(dialog).not.toBeVisible();expect((await savedDocument(page)).pages[0].widgets).toHaveLength(before.pages[0].widgets.length+1);
+ await page.locator('#undo').click();expect((await savedDocument(page)).pages[0]).toEqual(before.pages[0]);await openBlockCatalog(page);await expect(dialog.locator('[data-add=calendar]')).toHaveCount(1);await dialog.locator('#close-catalog').click();await expect(blockCatalogOpener(page)).toBeFocused();
 });
 
 test('section catalog preserves its selected theme and adds exactly one section with undo',async({page},info)=>{

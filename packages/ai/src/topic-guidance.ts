@@ -1,4 +1,5 @@
 import {sourceEvidence,sourceFacts} from './planning';
+import {reviewClaims} from './claims';
 
 /** Prioritize whole facts without discarding any source material. */
 export function rankedFacts(sources:string,topic:string){
@@ -26,6 +27,14 @@ export function resolveSourceCards(items:unknown[],specs:Record<string,any>|unde
   const spec=specs?.['item'+i]?.properties;if(!spec?.sourceId)return item;
   if(!item||typeof item!=='object'||Array.isArray(item)||Object.keys(item).some(k=>!['title','sourceId'].includes(k))||typeof item.title!=='string'||!item.title.trim()||item.title.length>40||spec.title.const!==undefined&&item.title!==spec.title.const||!spec.sourceId.enum.includes(item.sourceId))throw new Error('Карточка должна выбрать допустимый исходный факт для своей темы.');
   const fact=facts.find(f=>f.id===item.sourceId);if(!fact)throw new Error('Исходный факт карточки не найден.');
+  const concepts=[
+   /адапт|экран|мобиль|телефон|планшет/i,
+   /хран|сохран|indexeddb/i,
+   /экспорт|html/i,
+   /композ|структур/i,
+  ];
+  if(reviewClaims(item.title,fact.text).length||concepts.some(pattern=>pattern.test(item.title)&&!pattern.test(fact.text)))
+   throw new Error('Заголовок карточки «'+item.title+'» не соответствует выбранному пояснению «'+fact.text+'». Назовите свойство из этого факта, не добавляя другие обещания или числа.');
   return {title:item.title,text:fact.text};
  });
 }

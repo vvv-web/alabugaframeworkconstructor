@@ -1,8 +1,12 @@
 # Docker and operations
 
+The current Framework archive is included in `vendor/` and verified against lockfile integrity. It can be built without a private registry or read token; `ALABUGA_NPM_REGISTRY` and `ALABUGA_NPMRC_FILE` apply when using a published private dependency. Registry configuration preserves local archive references.
+
+Deployment accepts exactly two immutable image digests in `release-images.env`. `scripts/deploy-remote.sh` pulls and checks the new pair before replacing the active manifest. Failure restores the previous pair while preserving its manifest; missing previous releases and rollback failures are reported separately. Production workflow runs are serialized. `npm run test:deploy:containers` rehearses rollback locally without contacting a production server.
+
 ## Launch modes
 
-Configure `ALABUGA_NPM_REGISTRY` and `ALABUGA_NPMRC_FILE` using `.env.example` before building. Editing, local projects and export work without a model at `http://127.0.0.1:4176/builder/`.
+Configure `ALABUGA_NPM_REGISTRY` and `ALABUGA_NPMRC_FILE` using `.env.example` for a published private dependency; the current archive in `vendor/` does not require these settings. Editing, local projects and export work without a model at `http://127.0.0.1:4176/builder/`.
 
 | Mode | Commands |
 | --- | --- |
@@ -59,13 +63,13 @@ For native Ollama, provide an AF_OLLAMA_URL reachable from the container. `host.
 
 GPU mode requires NVIDIA Container Toolkit on Linux or compatible Docker Desktop/WSL2 configuration. Verify full model placement through Ollama and total VRAM separately. Native Windows/Vulkan results do not validate Linux containers; do not claim a 4 GB configuration passes without measuring it.
 
-Before upgrading, download editable project JSON files: autosave lives in the browser, while HTML is the finished output. Build the new image, check health/readiness, both document formats and export. Roll back using the previous image and compatible projects without removing model storage. The current application supports document schemas 1–5; an older application may not open schema 4/5 features. Operational logs should not include full user prompts or documents.
+Before upgrading, download editable project JSON files: autosave lives in the browser, while HTML is the finished output. Build the new image, check health/readiness, both document formats and export. Roll back using the previous image and compatible projects without removing model storage. The current application supports document schemas 1–7; an older application may not open schema 4/5 features. Operational logs should not include full user prompts or documents.
 
 For a reproducible release, set `AF_WEB_IMAGE=alabuga-web:release-001` and `AF_API_IMAGE=alabuga-api:release-001` in `.env` before `npm run docker:build`. Keep these images until acceptance of the next release. To roll back, restore the previous tags in `.env` and run `docker compose up -d --no-build web api`, keeping the same port, origin and volumes. Before retrying initialization, stop any active model download.
 
 ## Independent images and registry
 
-Set ALABUGA_NPM_REGISTRY and ALABUGA_NPMRC_FILE from .env.example for builds. npmrc is a BuildKit secret, never an image layer. Run existing images with compose.yaml without npm credentials or registry access; compose.build.yaml is for builds only. API/web releases form a matching version/commit/digest pair. Deployment uses that pair without rebuilding on the server and restores the previous pair if health checks fail. Production rollback still requires acceptance.
+Set ALABUGA_NPM_REGISTRY and ALABUGA_NPMRC_FILE from .env.example for a published private dependency; the current vendor archive does not require a registry. npmrc is a BuildKit secret, never an image layer. Run existing images with compose.yaml without npm credentials or registry access; compose.build.yaml is for builds only. API/web releases form a matching version/commit/digest pair. Deployment uses that pair without rebuilding on the server and restores the previous pair if health checks fail. Local rollback has been exercised with real containers; verification of a target production host requires its address and access.
 
 VITE_FRAMEWORK_DOCS_URL sets the independent reference URL before building web; Actions reads repository variable FRAMEWORK_DOCS_URL. Local split verification uses docs port 4391 and application port 4390. These test origins do not replace the user installation on 4176.
 

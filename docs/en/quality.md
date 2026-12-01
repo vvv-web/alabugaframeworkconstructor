@@ -1,5 +1,11 @@
 # Quality and limitations
 
+## Current verification — November 30–December 1, 2026
+
+This iteration covers software checks and local Docker only, as requested by the user. Reproducible commands cover `profile:editor`, screenshots and axe checks with `audit:interface`, clean installation and rollback using real containers. The 24 captured states at 1440/390/320 px had no automated accessibility findings or horizontal page overflow. Opening 50 slides containing 500 blocks took 3.06 s versus the original 39.15 s; these measurements describe this computer and run.
+
+A real Qwen run of the unchanged 20 tasks produced 15/20 technically ready and **14/20 editorially usable** responses. A separate pre-recorded control set about Mayak produced 6/6 and **4/6**, respectively. The 18/20 target remains unmet; control responses were not used for subsequent tuning. Physical phones, the target 4 GB GPU and research with independent authors are outside this scope. Evidence and limits are recorded in the repository at `docs/audits/constructor-audit.ru.md`.
+
 ## Validation layers
 
 Unit tests cover schemas, commands, draft isolation, API failures and initialization. Browser regression covers authoring, persistence, recovery, accessibility, images, motion, export and responsive layouts in Chromium, Firefox and WebKit. Dedicated load scenarios use 100 projects and 50 slides containing 500 elements.

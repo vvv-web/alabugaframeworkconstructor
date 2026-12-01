@@ -33,7 +33,7 @@ test('annotation controls persist, undo and export without losing custom text',a
  await chooseOption(page.getByLabel('Фон номера страницы',{exact:true}),'white');await chooseOption(page.getByLabel('Цвет текста номера страницы',{exact:true}),'ink');await expect(number).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(number).toHaveCSS('color','rgb(0, 13, 60)');
  await page.getByLabel('Показывать номер страницы',{exact:true}).uncheck();await expect(number).toHaveCount(0);
  await page.locator('#undo').click();await expect(number).toHaveText('A-07');
- const saved=await savedDocument(page);expect(saved.schemaVersion).toBe(5);expect(saved.pages[0].chrome).toMatchObject({header:{text:'АЛАБУГА / Проект <2026>'},number:{value:'A-07',position:'center',background:'white',color:'ink'}});
+ const saved=await savedDocument(page);expect(saved.schemaVersion).toBe(6);expect(saved.pages[0].chrome).toMatchObject({header:{text:'АЛАБУГА / Проект <2026>'},number:{value:'A-07',position:'center',background:'white',color:'ink'}});
  await page.reload();await expect(page.locator('#canvas .af-slide--active>.af-eyebrow')).toHaveText('АЛАБУГА / Проект <2026>');await expect(number).toHaveText('A-07');
  const html=await page.evaluate(async doc=>{const {exportHTML}=await import('/apps/editor/src/export.ts' as string);return exportHTML(doc)},saved);
  await page.route('**/*',route=>route.abort());await page.setContent(html);await expect(page.locator('.af-slide--active>.af-eyebrow')).toHaveText('АЛАБУГА / Проект <2026>');await expect(page.locator('.af-slide--active>.af-slide__number')).toHaveText('A-07');await expect(page.locator('.af-slide--active>.af-slide__number')).toHaveAttribute('data-position','center');

@@ -3,7 +3,7 @@ services:
     build:
       context: .
       args:
-        ALABUGA_NPM_REGISTRY: ${ALABUGA_NPM_REGISTRY:?Set HTTPS registry URL}
+        ALABUGA_NPM_REGISTRY: ${ALABUGA_NPM_REGISTRY:-}
         ALABUGA_ALLOW_DOCKER_REGISTRY: ${ALABUGA_ALLOW_DOCKER_REGISTRY:-0}
         APP_VERSION: ${AF_APP_VERSION:-0.7.0}
         VCS_REF: ${AF_REVISION:-local}
@@ -14,7 +14,7 @@ services:
     build:
       context: .
       args:
-        ALABUGA_NPM_REGISTRY: ${ALABUGA_NPM_REGISTRY:?Set HTTPS registry URL}
+        ALABUGA_NPM_REGISTRY: ${ALABUGA_NPM_REGISTRY:-}
         ALABUGA_ALLOW_DOCKER_REGISTRY: ${ALABUGA_ALLOW_DOCKER_REGISTRY:-0}
         APP_VERSION: ${AF_APP_VERSION:-0.7.0}
         VCS_REF: ${AF_REVISION:-local}
@@ -24,7 +24,7 @@ services:
     build:
       context: .
       args:
-        ALABUGA_NPM_REGISTRY: ${ALABUGA_NPM_REGISTRY:?Set HTTPS registry URL}
+        ALABUGA_NPM_REGISTRY: ${ALABUGA_NPM_REGISTRY:-}
         ALABUGA_ALLOW_DOCKER_REGISTRY: ${ALABUGA_ALLOW_DOCKER_REGISTRY:-0}
         APP_VERSION: ${AF_APP_VERSION:-0.7.0}
         VCS_REF: ${AF_REVISION:-local}
@@ -32,4 +32,4 @@ services:
       target: api
 secrets:
   npmrc:
-    file: ${ALABUGA_NPMRC_FILE:?Set path to read-only user npm config}
+    file: ${ALABUGA_NPMRC_FILE:-.npmrc.example}

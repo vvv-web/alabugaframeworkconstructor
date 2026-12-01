@@ -1,3 +1,4 @@
+import { openBlockCatalog } from './block-catalog-helper';
 import {test,expect,type Page} from '@playwright/test';
 import {readFile,mkdir} from 'node:fs/promises';
 import {chooseOption} from './choose-option';
@@ -45,7 +46,7 @@ test('tutorial overlay stays in the viewport and dialog controls keep aligned ed
  await page.getByRole('button',{name:'Выйти из режима',exact:true}).click();await page.locator('#close-inspector').click();
  for(const width of [1536,1024,390,844]){
   await page.setViewportSize({width,height:width===844?390:1000});
-  await page.locator('#add-widget').click();const header=page.locator('#catalog .af-dialog__header'),title=(await header.locator('h2').boundingBox())!,close=(await header.locator('button').boundingBox())!;expect(Math.abs(title.y+title.height/2-close.y-close.height/2)).toBeLessThan(1);await page.locator('#close-catalog').click();
+  await openBlockCatalog(page);const header=page.locator('#catalog .af-dialog__header'),title=(await header.locator('h2').boundingBox())!,close=(await header.locator('button').boundingBox())!;expect(Math.abs(title.y+title.height/2-close.y-close.height/2)).toBeLessThan(1);await page.locator('#close-catalog').click();
  }
- await page.setViewportSize({width:1536,height:1000});await page.evaluate(()=>scrollTo(0,0));await capture(page,'toolbar-and-tutorial',info.project.name);await page.locator('#add-widget').click();await capture(page,'catalog',info.project.name);
+ await page.setViewportSize({width:1536,height:1000});await page.evaluate(()=>scrollTo(0,0));await capture(page,'toolbar-and-tutorial',info.project.name);await openBlockCatalog(page);await capture(page,'catalog',info.project.name);
 });

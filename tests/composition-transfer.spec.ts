@@ -18,7 +18,8 @@ test('saving a section with navigation and modal actions clears only its catalog
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(source)),
     });
-  await expect(page.locator('#status')).toContainText('Проект открыт');
+  await expect(page.locator('#project-name')).toHaveValue(source.title);
+  await expect.poll(async () => (await savedDocument(page)).title).toBe(source.title);
   const before = await savedDocument(page);
   await page.locator('#page-settings-open').click();
   await page.getByRole('button', { name: 'Сохранить как композицию', exact: true }).click();
@@ -127,6 +128,7 @@ test('one reserved image is placed in the existing section and follows undo redo
   await expect(page.locator('[data-unplaced-widget]')).toHaveCount(1);
   await page.locator('#redo').click();
   await expect(page.locator('[data-unplaced-widget]')).toHaveCount(0);
+  await expect.poll(async () => (await savedDocument(page)).pages[0].widgets.length).toBe(2);
   await page.reload();
   await expect(page.locator('#canvas .af-widget')).toHaveCount(2);
   expect((await savedDocument(page)).templateInfo.unplaced).toBeUndefined();

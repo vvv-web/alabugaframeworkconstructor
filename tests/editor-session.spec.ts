@@ -8,12 +8,14 @@ test('a prepared draft persists through the session, undoes once and stays undon
 }) => {
   await mockAI(page);
   await page.goto('/builder/');
+  const document = JSON.parse(await readFile(new URL('./fixtures/audit-links.json', import.meta.url), 'utf8'));
+  document.templateInfo = { documentGrid: document.pages[0].grid };
   await page
     .locator('.product-header input[type=file]')
     .setInputFiles({
       name: 'session.json',
       mimeType: 'application/json',
-      buffer: await readFile(new URL('./fixtures/audit-links.json', import.meta.url)),
+      buffer: Buffer.from(JSON.stringify(document)),
     });
   await expect(page.locator('#project-name')).toBeVisible();
   const before = await savedDocument(page);

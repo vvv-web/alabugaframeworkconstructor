@@ -32,6 +32,9 @@ export function openSlideFit(
   dialog.append(dialogHeader(all ? 'Оформить презентацию' : 'Подобрать оформление', () => close()));
   const invalidate = () => {
     abort?.abort();
+    abort = undefined;
+    run.disabled = false;
+    cancel.hidden = true;
     ready = undefined;
     accept.disabled = true;
     status.textContent = 'Настройки изменены. Запустите подбор.';

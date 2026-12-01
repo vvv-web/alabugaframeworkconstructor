@@ -1,7 +1,7 @@
 import {sectionFormat,slots} from './commands';
 import type {AFDocument} from '@alabuga/framework/schema';
 import type {Material} from './contracts';
-import {imageChoices,sourceFacts,sourceEvidence} from './planning';
+import {imageChoices,sourceFacts,sourceEvidence,comparisonSubjects} from './planning';
 import {rankedFacts,resolveSourceCards} from './topic-guidance';
 import {comparisonRows,resolveComparisonRows} from './source-table';
 /** The model fills content; trusted code supplies tool names, layout and identity. */
@@ -12,6 +12,7 @@ export function contentFormat(id:string,kind:AFDocument['kind'],heading:string|u
  const metrics=slots(id,kind).filter(s=>s.type==='metric');
  for(const s of slots(id,kind)){
   const field=structuredClone(source.properties.commands.properties['slot'+s.slot]);delete field.properties.tool;delete field.properties.slot;field.required=field.required.filter((k:string)=>k!=='tool'&&k!=='slot');
+  if(s.type==='text'&&id==='divider')field.properties.text={type:'string',const:''};
   if(s.type==='metric'){
    field.properties.value={type:'string',enum:['',...new Set(sources.match(/\d+(?:[.,]\d+)?(?:[:/]\d+)?%?/g)??[])]};
    if(measurements.length&&measurements.length<=metrics.length){const measurement=measurements[metrics.findIndex(m=>m.slot===s.slot)];field.properties.value={type:'string',const:measurement?.value??''};field.properties.note={type:'string',const:measurement?.unit??''}}
@@ -36,7 +37,7 @@ export function contentFormat(id:string,kind:AFDocument['kind'],heading:string|u
   }
   if(s.type==='cards'){
    const explicit=task.split(':').slice(1).join(':').replace(/[.!]$/,'').split(',').map(s=>s.trim()).filter(Boolean);
-   const titles=explicit.length>=2&&explicit.length<=3&&explicit.every(t=>t.length<=40)?explicit:id==='comparison'&&/сайт.*презентац/i.test(task)?['Сайт','Презентация']:[];
+   const titles=explicit.length>=2&&explicit.length<=3&&explicit.every(t=>t.length<=40)?explicit:id==='comparison'?comparisonSubjects(task,evidenceSources??sources):[];
    if(titles.length){const item=field.properties.items.items;field.properties.items={type:'object',additionalProperties:false,properties:Object.fromEntries(titles.map((title,i)=>['item'+i,{...structuredClone(item),properties:{...structuredClone(item.properties),title:{type:'string',const:title}}}])),required:titles.map((_,i)=>'item'+i)};}
    if(!titles.length&&(id==='features'&&/преимуществ|^(?:возможности|функции)$/i.test(task)||id==='steps'&&/этап|процесс|порядок работы/i.test(task))&&evidenceSources){
     const best=rankedFacts(evidenceSources,task).find(f=>f.score>0),parent=best&&('parentId'in best?best.parentId:best.id),choices=parent?sourceEvidence(evidenceSources).filter(f=>f.parentId===parent&&f.text.length<=160):[];
@@ -62,6 +63,10 @@ export function contentFormat(id:string,kind:AFDocument['kind'],heading:string|u
    if(top!==undefined){delete field.properties.text;field.properties.sourceId={type:'string',enum:ranked.filter(f=>f.score>=top-1).slice(0,3).map(f=>f.id)};field.required=['heading','sourceId']}
   }
   if(s.type==='text'&&s.slot>0&&['header','footer'].includes(id)){field.properties.heading={type:'string',const:''};field.properties.text={type:'string',const:''}}
+  if(s.type==='text'&&id==='text'&&s.textMax>0&&field.properties.text&&usedProse.length&&task.length<=40&&/^[\p{L}][\p{L} -]*$/u.test(task.trim())){
+   const topic=task.trim();
+   field.properties.text={type:'string',pattern:'^'+topic[0].toLocaleUpperCase()+topic.slice(1)+'[\\s\\S]*',description:'Begin with the current topic, then explain its source fact in a different sentence from the already used paragraphs.'};
+  }
   field.description??=s.purpose;properties['slot'+s.slot]=field;
  }
  return {type:'object',additionalProperties:false,properties:{composition:{type:'string',const:id},content:{type:'object',additionalProperties:false,properties,required:Object.keys(properties)}},required:['composition','content']};

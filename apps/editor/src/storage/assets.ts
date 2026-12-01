@@ -6,9 +6,20 @@ import { mapImages, imageReferences } from './images';
 import { checked } from '../document-validation';
 import { embedLocalImage } from '../framework-assets';
 export const listAssets = async () => {
-  const assets = await read<Asset[]>('assets'),
-    settings = await read<{ id: string; value: unknown }[]>('settings'),
-    descriptions = new Map(settings.map((s) => [s.id, s.value]));
+  const database = await db();
+  const [assets, settings] = await new Promise<[Asset[], { id: string; value: unknown }[]]>(
+    (resolve, reject) => {
+      const tx = database.transaction(['assets', 'settings']),
+        assets = tx.objectStore('assets').getAll(),
+        descriptions = tx
+          .objectStore('settings')
+          .getAll(IDBKeyRange.bound('asset-description:', 'asset-description:\uffff'));
+      tx.oncomplete = () => resolve([assets.result, descriptions.result]);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Чтение материалов отменено'));
+    },
+  );
+  const descriptions = new Map(settings.map((s) => [s.id, s.value]));
   return assets.map((a) => ({
     ...a,
     description:

@@ -14,7 +14,8 @@ import {
   templateCategories,
   type SectionTemplate,
 } from './templates';
-import { button, el, showDialog } from './ui';
+import { button, el, invocationTarget, showDialog } from './ui';
+import { widgetPreview } from './widget-preview';
 
 type CatalogMode = 'section' | 'widget' | 'materials';
 type CatalogActions = {
@@ -23,16 +24,16 @@ type CatalogActions = {
   inserted: (index: number, widgetId: string) => void;
   error: (text: string) => void;
 };
-const symbols: Record<Widget['type'], string> = {
-  text: 'T',
-  image: '▧',
-  metric: '24',
-  calendar: '▦',
-  table: '☷',
-  button: '↗',
-  quote: '❞',
-  cards: '▥',
-  gallery: '▧',
+const blockDescriptions: Record<Widget['type'], string> = {
+  text: 'Заголовки, абзацы, списки и ссылки.',
+  image: 'Изображение с подписью и настройкой кадра.',
+  table: 'Данные по строкам и столбцам.',
+  cards: 'Несколько аргументов или этапов рядом.',
+  metric: 'Крупное число с пояснением.',
+  button: 'Переход по ссылке или к разделу документа.',
+  quote: 'Высказывание с указанием автора.',
+  gallery: 'Несколько изображений с подписями.',
+  calendar: 'Календарь с выбором даты.',
 };
 
 export function editorCatalog(
@@ -40,6 +41,7 @@ export function editorCatalog(
   actions: CatalogActions,
   signal: AbortSignal,
 ) {
+  const disposePreviews: (() => void)[] = [];
   const get = <T extends HTMLElement = HTMLElement>(id: string) =>
     dialog.querySelector<T>('#' + id)!;
   const description = get('catalog-description'),
@@ -48,12 +50,17 @@ export function editorCatalog(
     category = get<HTMLSelectElement>('catalog-category'),
     templates = get('templates'),
     palette = get('palette'),
-    components = (Object.keys(widgetRegistry) as Widget['type'][]).map((type) => {
+    components = (Object.keys(blockDescriptions) as Widget['type'][]).map((type) => {
       const entry = button('', () => addWidget(type), 'palette-button'),
-        icon = el('span', 'palette-icon', symbols[type]);
+        preview = el('div'),
+        description = el('span', 'af-help', blockDescriptions[type]);
       entry.dataset.add = type;
-      icon.setAttribute('aria-hidden', 'true');
-      entry.append(icon, el('strong', '', widgetRegistry[type].title));
+      description.id = 'catalog-block-description-' + type;
+      entry.setAttribute('aria-label', widgetRegistry[type].title);
+      entry.setAttribute('aria-describedby', description.id);
+      entry.dataset.search = widgetRegistry[type].title + ' ' + blockDescriptions[type];
+      disposePreviews.push(widgetPreview(preview, type));
+      entry.append(preview, el('strong', '', widgetRegistry[type].title), description);
       return entry;
     });
   const previews: ReturnType<typeof compositionPreview>[] = [];
@@ -121,7 +128,8 @@ export function editorCatalog(
     const query = search.value.trim().toLocaleLowerCase('ru');
     const matches = (value: string) => value.toLocaleLowerCase('ru').includes(query);
     if (mode === 'widget') {
-      for (const component of components) component.hidden = !matches(component.textContent ?? '');
+      for (const component of components)
+        component.hidden = !matches(component.dataset.search ?? '');
       get('catalog-empty').hidden = components.some((component) => !component.hidden);
       return;
     }
@@ -225,6 +233,7 @@ export function editorCatalog(
   signal.addEventListener(
     'abort',
     () => {
+      disposePreviews.splice(0).forEach((dispose) => dispose());
       clearPreviews();
       materialsPicker?.destroy();
       materialsPicker = undefined;
@@ -243,7 +252,17 @@ export function editorCatalog(
     category.value = '';
     search.value = '';
     tab(next);
-    showDialog(dialog);
+    const opener = invocationTarget();
+    showDialog(dialog, () => {
+      const visible = (node: HTMLElement | null | undefined) =>
+        node?.isConnected && node.getClientRects().length ? node : undefined;
+      return (
+        visible(opener) ??
+        Array.from(
+          document.querySelectorAll<HTMLElement>('#add-widget,.outline-add,.outline-collapse'),
+        ).find((node) => visible(node))
+      );
+    });
     void loadSaved();
   };
   async function loadSaved() {

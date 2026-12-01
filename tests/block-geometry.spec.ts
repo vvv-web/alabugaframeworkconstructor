@@ -4,6 +4,7 @@ import { savedDocument } from './project-helper';
 
 const fixture = {
   schemaVersion: 3,
+  templateInfo: { documentGrid: { columns: 12, rowHeight: 64, gap: 16 } },
   kind: 'presentation',
   title: 'Геометрия',
   pages: [
@@ -30,7 +31,8 @@ async function setup(page: Page) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(fixture)),
   });
-  await expect(page.locator('#status')).toContainText('Проект открыт');
+  await expect(page.locator('#project-name')).toHaveValue(fixture.title);
+  await page.getByRole('button', { name: 'Масштаб 100%', exact: true }).click();
   const box = page.locator('#canvas [data-widget-id=object]');
   await box.click({ position: { x: 4, y: 4 } });
   return box;
@@ -73,6 +75,7 @@ test('corner and edge handles resize both axes with anchored opposite edges and 
     'rgba(0, 0, 0, 0)',
   );
   for (const edge of await box.locator('.boundary-handle').all()) {
+    await edge.scrollIntoViewIfNeeded();
     await expect(edge).toHaveCSS('min-height', '0px');
     expect(
       await edge.evaluate((element) => {

@@ -1,3 +1,4 @@
+import { openBlockCatalog } from './block-catalog-helper';
 import {chooseNewProject} from './new-project-helper';
 import {chooseOption} from './choose-option';
 import {test,expect} from '@playwright/test';
@@ -26,7 +27,7 @@ test('private section labels are consistent and do not alter published content',
 });
 
 test('Framework DatePicker survives reopening and ordinary properties autosave without Apply',async({page})=>{
- await openEditor(page);await page.locator('#add-widget').click();await page.locator('[data-add=calendar]').click();await page.locator('#canvas .is-selected').press('Enter');await expect(page.getByRole('button',{name:'Применить',exact:true})).toHaveCount(0);let date=page.locator('[data-af-datepicker-proxy]');await expect(date).toHaveCount(1);await date.fill('25.12.2026');await date.blur();await expect.poll(async()=>(await savedDocument(page)).pages.flatMap((p:any)=>p.widgets).find((w:any)=>w.type==='calendar')?.date).toBe('2026-12-25');await page.locator('#close-inspector').click();await page.locator('#canvas .af-widget--calendar').press('Enter');date=page.locator('[data-af-datepicker-proxy]');await expect(date).toHaveCount(1);await expect(date).toHaveValue('25.12.2026');
+ await openEditor(page);await openBlockCatalog(page);await page.locator('[data-add=calendar]').click();await page.locator('#canvas .is-selected').press('Enter');await expect(page.getByRole('button',{name:'Применить',exact:true})).toHaveCount(0);let date=page.locator('[data-af-datepicker-proxy]');await expect(date).toHaveCount(1);await date.fill('25.12.2026');await date.blur();await expect.poll(async()=>(await savedDocument(page)).pages.flatMap((p:any)=>p.widgets).find((w:any)=>w.type==='calendar')?.date).toBe('2026-12-25');await page.locator('#close-inspector').click();await page.locator('#canvas .af-widget--calendar').press('Enter');date=page.locator('[data-af-datepicker-proxy]');await expect(date).toHaveCount(1);await expect(date).toHaveValue('25.12.2026');
 });
 
 test('Ctrl+S inside an input downloads a named portable project',async({page})=>{

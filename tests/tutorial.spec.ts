@@ -19,10 +19,10 @@ async function floatingInstruction(page: Page, target?: ReturnType<Page['locator
     }).toBe(true);
   }
 }
-async function start(page: Page) {
+async function start(page: Page, step = 1) {
   await page.locator('.project-menu > summary').click();
   await page.locator('.editor-help > summary').click(); await page.locator('.editor-help').getByRole('button', { name: 'Режим знакомства', exact: true }).click();
-  await expect(panel(page).locator('.tutorial-progress')).toHaveText('Шаг 1 из 5');
+  await expect(panel(page).locator('.tutorial-progress')).toHaveText(`Шаг ${step} из 5`);
 }
 async function sample(page: Page, kind: 'page' | 'presentation') {
   await page.goto('/builder/');
@@ -195,14 +195,10 @@ test('floating guidance stays beside the mobile target and follows viewport chan
   await expect(page.locator('#builder')).not.toHaveClass(/is-learning/);
 });
 
-test('new projects get independent progress and old checklist marks are not imported as completion', async ({ page }) => {
+test('tutorial dismissal and progress belong to the browser across projects', async ({ page }) => {
   await openEditor(page);
   const id = page.url().split('/edit/')[1];
-  await page.evaluate(async (id) => {
-    const s = await import('/apps/editor/src/storage.ts' as string);
-    await s.writeSetting('tutorial:' + id, { enabled: true, section: 0, done: [0, 1, 2, 3, 4] });
-  }, id);
-  await page.reload();
+  await start(page);
   await expect(panel(page).locator('.tutorial-progress')).toHaveText('Шаг 1 из 5');
   await expect(next(page)).toBeDisabled();
   await panel(page).getByRole('button', { name: 'Пропустить шаг', exact: true }).click();
@@ -212,15 +208,73 @@ test('new projects get independent progress and old checklist marks are not impo
   await chooseNewProject(page, 'new-page');
   await expect(page.locator('#project-name')).toHaveValue('Новый сайт');
   await expect(page.locator('#builder')).not.toHaveClass(/is-learning/);
-  await page.locator('.tutorial-launch').click();
-  await panel(page).getByRole('button', { name: 'Начать знакомство', exact: true }).click();
-  await page.locator('#close-catalog').click();
-  await expect(panel(page).locator('.tutorial-progress')).toHaveText('Шаг 1 из 5');
-  const stored = await page.evaluate(async (id) => {
+  await expect(panel(page)).toBeHidden();
+  await page.reload();
+  await expect(panel(page)).toBeHidden();
+  await start(page, 2);
+  await expect(panel(page).locator('.tutorial-progress')).toHaveText('Шаг 2 из 5');
+  await expect(page.locator('#catalog')).toBeVisible();
+  const stored = await page.evaluate(async () => {
     const s = await import('/apps/editor/src/storage.ts' as string);
-    return (await s.readSetting('tutorial:' + id)).value;
-  }, id);
+    return (await s.readSetting('tutorial')).value;
+  });
   expect(stored.current).toBe(1);
+  expect(stored.projectId).not.toBe(id);
+});
+
+test('an untouched offer appears once per browser, with a separate offer in a fresh browser', async ({ page, browser }) => {
+  await openEditor(page);
+  await expect(panel(page)).toBeVisible();
+  await chooseNewProject(page, 'new-page');
+  await expect(panel(page)).toBeHidden();
+  await page.reload();
+  await expect(panel(page)).toBeHidden();
+  const other = await browser.newContext();
+  try {
+    const fresh = await other.newPage();
+    await openEditor(fresh);
+    await expect(panel(fresh)).toBeVisible();
+  } finally { await other.close(); }
+});
+
+test('legacy dismissal in another project suppresses the browser offer', async ({ page }) => {
+  await page.goto('/builder/');
+  await expect(page.locator('.library-tools')).toBeVisible();
+  await page.evaluate(async () => {
+    const s = await import('/apps/editor/src/storage.ts' as string);
+    await s.writeSetting('tutorial:older-project', { version: 2, enabled: false, dismissed: true, current: 2 });
+  });
+  await openEditor(page);
+  await expect(panel(page)).toBeHidden();
+  await start(page, 3);
+  await expect(panel(page).locator('.tutorial-progress')).toHaveText('Шаг 3 из 5');
+});
+
+test('legacy checklist ticks never become completed browser tasks', async ({ page }) => {
+  await openEditor(page);
+  const id = page.url().split('/edit/')[1];
+  await page.evaluate(async (id) => {
+    const s = await import('/apps/editor/src/storage.ts' as string);
+    const { write } = await import('/apps/editor/src/storage/db.ts' as string);
+    await write(['settings'], (tx: IDBTransaction) => tx.objectStore('settings').delete('tutorial'));
+    await s.writeSetting('tutorial:' + id, { enabled: true, section: 0, done: [0, 1, 2, 3, 4] });
+  }, id);
+  await page.reload();
+  await expect(panel(page).locator('.tutorial-progress')).toHaveText('Шаг 1 из 5');
+  await expect(next(page)).toBeDisabled();
+});
+
+test('completed browser tutorial stays hidden in new projects and can be restarted manually', async ({ page }) => {
+  await openEditor(page);
+  await page.evaluate(async () => {
+    const s = await import('/apps/editor/src/storage.ts' as string);
+    const { initialTutorial } = await import('/apps/editor/src/tutorial-progress.ts' as string);
+    await s.writeSetting('tutorial', { ...initialTutorial({ version: 2, current: 5, dismissed: true }), projectId: 'completed-project' });
+  });
+  await chooseNewProject(page, 'new-page');
+  await expect(panel(page)).toBeHidden();
+  await start(page);
+  await expect(panel(page).locator('.tutorial-progress')).toHaveText('Шаг 1 из 5');
 });
 
 test('a free grid is guided to a compatible template before changing layout', async ({ page }) => {
@@ -247,7 +301,7 @@ test('failed export stays incomplete and shows recovery in the current task', as
     const project = await s.getProject(id);
     project.document.pages[0].widgets.find((widget: any) => widget.type === 'image').src = 'https://tutorial.invalid/missing.png';
     await s.saveProject(id, project.document);
-    await s.writeSetting('tutorial:' + id, initialTutorial({ version: 2, enabled: true, current: 4, previewed: true }));
+    await s.writeSetting('tutorial', { ...initialTutorial({ version: 2, enabled: true, current: 4, previewed: true }), projectId: id });
   }, id);
   await page.reload();
   await panel(page).getByRole('button', { name: 'Скачать HTML', exact: true }).click();
@@ -257,7 +311,7 @@ test('failed export stays incomplete and shows recovery in the current task', as
   await expect(page.getByRole('dialog', { name: 'Проверка качества', exact: true })).toBeVisible();
   const stored = await page.evaluate(async (id) => {
     const s = await import('/apps/editor/src/storage.ts' as string);
-    return (await s.readSetting('tutorial:' + id)).value;
+    return (await s.readSetting('tutorial')).value;
   }, id);
   expect(stored.exported).toBe(false);
 });
@@ -268,7 +322,7 @@ test('a preview that fails to render is not marked as checked', async ({ page })
   await page.evaluate(async (id) => {
     const s = await import('/apps/editor/src/storage.ts' as string);
     const { initialTutorial } = await import('/apps/editor/src/tutorial-progress.ts' as string);
-    await s.writeSetting('tutorial:' + id, initialTutorial({ version: 2, enabled: true, current: 4 }));
+    await s.writeSetting('tutorial', { ...initialTutorial({ version: 2, enabled: true, current: 4 }), projectId: id });
   }, id);
   await page.reload();
   await page.route(/alabuga\.iife\.js(?:\?|$)/, (route) => route.abort());
@@ -360,7 +414,7 @@ for (const kind of ['page', 'presentation'] as const) {
       });
       const id = crypto.randomUUID();
       await s.saveProject(id, doc);
-      await s.writeSetting('tutorial:' + id, initialTutorial({ version: 2, enabled: true, section: 2, current: 1 }));
+      await s.writeSetting('tutorial', { ...initialTutorial({ version: 2, enabled: true, section: 2, current: 1 }), projectId: id });
       return { id, sectionId: doc.pages[2].id };
     }, kind);
     await page.evaluate((id) => location.hash = '/edit/' + id, fixture.id);

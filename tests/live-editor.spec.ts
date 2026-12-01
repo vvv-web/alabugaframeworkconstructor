@@ -1,3 +1,4 @@
+import { openBlockCatalog } from './block-catalog-helper';
 import {chooseNewProject} from './new-project-helper';
 import {openGeometry} from './property-helper';
 import {openEditor} from './open-editor';
@@ -7,7 +8,7 @@ import axe from 'axe-core';
 import {pathToFileURL} from 'node:url';
 const data=savedDocument;
 async function newPage(page:any){await page.locator('.project-menu summary').click();await chooseNewProject(page, 'new-page')}
-async function add(page:any,type:string){await page.locator('#add-widget').click();await page.locator('[data-add="'+type+'"]').click()}
+async function add(page:any,type:string){await openBlockCatalog(page);await page.locator('[data-add="'+type+'"]').click()}
 test.beforeEach(async({page})=>{await openEditor(page);await newPage(page)});
 test('edit directly without focus loss and undo a whole typing session',async({page})=>{
   await add(page,'text');const text=page.getByRole('textbox',{name:'Текст на странице',exact:true});await text.fill('Новая история');await text.press('End');await text.pressSequentially(' команды');await expect(text).toBeFocused();expect((await data(page)).pages[0].widgets[0].content[0].text).toBe('Новая история команды');

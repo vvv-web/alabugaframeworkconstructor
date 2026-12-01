@@ -18,7 +18,7 @@ if (typeof document !== 'undefined') {
     },
     { capture: true, signal: interactionEvents.signal },
   );
-  document.addEventListener(
+  window.addEventListener(
     'keydown',
     () => {
       invocation =
@@ -222,7 +222,7 @@ export function dialogHeader(title: string, close: () => void) {
 
 /** Keep navigation outside long lists; callers show the completed dialog. */
 export function libraryDialog(title: string, className: string) {
-  const dialog = el('dialog', className + ' library-dialog'),
+  const dialog = el('dialog', 'af-dialog ' + className + ' library-dialog'),
     body = el('div', 'library-dialog-body');
   body.tabIndex = 0;
   body.setAttribute('role', 'region');

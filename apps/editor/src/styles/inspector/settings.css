@@ -391,14 +391,6 @@
 [data-compact-settings] .inspector-body .advanced-grid > #settings {
   padding-block-start: var(--af-space-8);
 }
-@media (pointer: fine) {
-  [data-compact-settings]
-    .inspector-body
-    :is(.af-input, .af-select, button.af-btn:not(.settings-info, .block-fragment-action)) {
-    min-height: calc(var(--af-size-control-m) - var(--af-space-4));
-    padding-block: var(--af-space-8);
-  }
-}
 @media (pointer: coarse) {
   .inspector-body .block-fragment-action {
     width: 44px;
