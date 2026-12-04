@@ -6,7 +6,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 const ollamaPort=Number(process.env.AF_OLLAMA_PORT||11434);
 if(!Number.isInteger(ollamaPort)||ollamaPort<1||ollamaPort>65535)throw new Error('Invalid local Ollama port');
-const upstream=process.env.AF_OLLAMA_URL||'http://127.0.0.1:'+ollamaPort,model=lock.model;
+const upstream=process.env.AF_OLLAMA_URL||'http://127.0.0.1:'+ollamaPort,model=process.env.AF_AI_MODEL||lock.model,pinnedModel=model===lock.model;
 const bind=process.env.AF_AI_HOST||'127.0.0.1',allowedOrigins=(process.env.AF_ALLOWED_ORIGINS||'http://127.0.0.1:4176,http://localhost:4176').split(',');
 const port=Number(process.env.AF_AI_PORT||4176),context=Number(process.env.AF_AI_CONTEXT||4096);
 if(![2048,4096].includes(context))throw new Error('AF_AI_CONTEXT must be 2048 or 4096');
@@ -30,8 +30,8 @@ function validModel(value:unknown):value is string{return typeof value==='string
 async function status(selected=model,versionRequest = ollamaVersion(),modelsRequest = models()){
  const [version,available,loaded]=await Promise.all([versionRequest,modelsRequest,ollama('/api/ps')]);
  const found=available.find(m=>m.name===selected);
- if(!found)throw new ModelStatusError('model-missing',selected===model?'Модель отсутствует. Выполните npm run ai:setup.':'Выбранная модель '+selected+' не установлена в Ollama. Выберите другую модель.');
- if(selected===model&&process.env.AF_AI_ENFORCE_LOCK!=='0'&&(found.digest!==lock.digest||version!==lock.ollama))
+ if(!found)throw new ModelStatusError('model-missing',selected===model&&pinnedModel?'Модель отсутствует. Выполните npm run ai:setup.':'Выбранная модель '+selected+' не установлена в Ollama. Выберите другую модель.');
+ if(selected===model&&pinnedModel&&process.env.AF_AI_ENFORCE_LOCK!=='0'&&(found.digest!==lock.digest||version!==lock.ollama))
   throw new ModelStatusError('pin-mismatch','Model or Ollama version mismatch; generation disabled.');
  return {model:selected,version,digest:found.digest,context,loaded:loaded.models};
 }
@@ -58,17 +58,17 @@ const server=createServer(async(req,res)=>{
     status(selected,versionRequest,modelsRequest).then(info=>({info} as const), (error:unknown)=>({error} as const)),
    ]);
    const runtime=version?{reachable:true,version}:{reachable:false};
-   const activePreparation=selected===model&&preparing(state)?state?.stage:undefined;
+   const activePreparation=pinnedModel&&selected===model&&preparing(state)?state?.stage:undefined;
    const catalog={models:available,defaultModel:model};
    if('error' in result){
     const error=result.error;
     const reason=!version?'ollama-unavailable':error instanceof ModelStatusError?error.code:'status-unavailable';
-    json(200,{...catalog,ready:false,model:selected,preparation:selected===model?state:undefined,activePreparation,ollama:runtime,reason,error:reason==='ollama-unavailable'?'Ollama недоступна. Запустите локальную Ollama и повторите проверку.':String(error)});
+    json(200,{...catalog,ready:false,model:selected,preparation:pinnedModel&&selected===model?state:undefined,activePreparation,ollama:runtime,reason,error:reason==='ollama-unavailable'?'Ollama недоступна. Запустите локальную Ollama и повторите проверку.':String(error)});
    }else{
-    const pinned=result.info.digest===lock.digest&&result.info.version===lock.ollama;
+    const pinned=!pinnedModel||(result.info.digest===lock.digest&&result.info.version===lock.ollama);
     const ready=!activePreparation&&(selected!==model||pinned);
     const reason=ready?undefined:!pinned?'pin-mismatch':'preparation';
-    json(200,{...catalog,ready,preparation:selected===model?state:undefined,activePreparation,ollama:runtime,reason,...result.info});
+    json(200,{...catalog,ready,preparation:pinnedModel&&selected===model?state:undefined,activePreparation,ollama:runtime,reason,...result.info});
    }
    return;
   }

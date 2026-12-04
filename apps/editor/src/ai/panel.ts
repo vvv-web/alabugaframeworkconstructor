@@ -79,15 +79,16 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
   try {
     preferredModel = localStorage.getItem(modelSettingKey);
   } catch {}
-  let provider = new OllamaProvider(preferredModel || MODEL);
-  let availableModels: string[] = [MODEL];
+  let defaultModel = MODEL;
+  let provider = new OllamaProvider(preferredModel || defaultModel);
+  let availableModels: string[] = [defaultModel];
   function selectModel(model: string) {
     provider = new OllamaProvider(model);
     modelPicker.replaceChildren(
-      ...[...new Set([MODEL, ...availableModels, model])].map((name) => {
+      ...[...new Set([defaultModel, ...availableModels, model])].map((name) => {
         const option = document.createElement('option');
         option.value = name;
-        option.textContent = name + (name === MODEL ? ' · по умолчанию' : '');
+        option.textContent = name + (name === defaultModel ? ' · по умолчанию' : '');
         option.selected = name === model;
         return option;
       }),
@@ -729,7 +730,7 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
     try {
       const response = await fetch(
         '/api/ai/readiness' +
-          (provider.model === MODEL ? '' : '?model=' + encodeURIComponent(provider.model)),
+          (provider.model === defaultModel ? '' : '?model=' + encodeURIComponent(provider.model)),
         {
           signal: AbortSignal.any([readinessAbort.signal, AbortSignal.timeout(8000)]),
         },
@@ -740,8 +741,15 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
       if (readinessAbort.signal.aborted || request !== readinessRequest) return;
       if (Array.isArray(state.models)) {
         availableModels = state.models.map((model: { name: string }) => model.name);
-        selectModel(provider.model);
       }
+      if (typeof state.defaultModel === 'string' && state.defaultModel) {
+        defaultModel = state.defaultModel;
+      }
+      if (provider.model === MODEL && defaultModel !== MODEL && (!preferredModel || !availableModels.includes(provider.model))) {
+        selectModel(defaultModel);
+        return preparation();
+      }
+      selectModel(provider.model);
       if (state.ready) {
         readiness = 'ready';
         connection.textContent = 'ИИ готов к созданию черновика.';
