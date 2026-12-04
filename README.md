@@ -2,9 +2,9 @@
 
 [English](README.en.md) · [Руководство](docs/ru/start.md) · [Разделение проектов](docs/split-implementation.ru.md)
 
-Визуальный конструктор сайтов и презентаций с локальными проектами, автономным HTML и дополнительным ИИ. Репозиторий Constructor: https://github.com/alexonderia/alabugaframeworkconstructor. Framework выделен в https://github.com/alexonderia/alabuga-framework и устанавливается как точная npm-зависимость. Его исходники и сборка не требуются.
+Визуальный конструктор сайтов и презентаций с локальными проектами, автономным HTML и дополнительным ИИ. Репозиторий Constructor: https://github.com/alexonderia/alabugaframeworkconstructor. Framework выделен в https://github.com/alexonderia/alabuga-framework и устанавливается готовым архивом точной версии. Его исходники и сборка не требуются.
 
-Node.js 24.19.0, npm 11.17.0. Текущий Framework закреплён готовым архивом в `vendor/`; для установки этой версии частный реестр и read token не нужны:
+Node.js 24.19.0, npm 11.17.0. Текущий Framework `1.4.0-inspector.1` собран из upstream `1.4.0` с патчем типографики и закреплён архивом в `vendor/`; частный реестр и read token не нужны:
 
 ```sh
 npm ci

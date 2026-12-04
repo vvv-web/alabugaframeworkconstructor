@@ -8,7 +8,7 @@
     "test": "cd ../.. && tsx --test tests/editor.test.ts tests/editor-save.test.ts tests/editor-session.test.ts"
   },
   "dependencies": {
-    "@alabuga/framework": "file:../../vendor/alabuga-framework-1.4.0-grid.4.inspector.1.tgz",
+    "@alabuga/framework": "file:../../vendor/alabuga-framework-1.4.0-inspector.1.tgz",
     "@alabuga/ai": "0.7.0",
     "@alabuga/document-core": "0.7.0"
   }

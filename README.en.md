@@ -1,8 +1,8 @@
 # Alabuga Constructor
 
-The existing repository remains the main Constructor repository. Framework is independently maintained at https://github.com/alexonderia/alabuga-framework and installed as an exact npm dependency. No Framework source checkout or build is required.
+The existing repository remains the main Constructor repository. Framework is independently maintained at https://github.com/alexonderia/alabuga-framework and installed from a built archive of the exact version. No Framework source checkout or build is required.
 
-Use Node.js 24.19.0/npm 11.17.0, then run `npm ci` and `npm run dev`. The current archive in `vendor/` needs no private registry credentials; configure a private registry only when selecting a published private dependency. Open http://127.0.0.1:5173/demo/. Build with `npm run build`; serve using `npm run ai:server` at the existing http://127.0.0.1:4176 origin.
+Use Node.js 24.19.0/npm 11.17.0, then run `npm ci` and `npm run dev`. The current Framework `1.4.0-inspector.1` is built from upstream `1.4.0` with the typography patch and pinned in `vendor/`; no private registry credentials are needed. Open http://127.0.0.1:5173/demo/. Build with `npm run build`; serve using `npm run ai:server` at the existing http://127.0.0.1:4176 origin.
 
 Editor, AI integration, server, document storage and independent application CI/CD live here. The model pin is preserved. Document schemas 1–7 are supported: legacy schemas 1–3 normalize to 3, responsive sizes use 4, and slide header/number settings use 5, explicit grid frames use 6 and precise free placement uses 7. IndexedDB alabuga-workspace and portable project envelopes are both version 3. Download editable project JSON files before changing origin; HTML is the finished output, and Docker volumes do not contain browser projects. Unknown future project/document versions fail before storage writes.
 
