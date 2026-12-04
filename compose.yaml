@@ -12,6 +12,7 @@ services:
     environment:
       AF_OLLAMA_URL: ${AF_OLLAMA_URL:-http://ollama:11434}
       AF_AI_MODEL: ${AF_AI_MODEL:-}
+      AF_AI_MODELS: ${AF_AI_MODELS:-}
       AF_AI_CONTEXT: ${AF_AI_CONTEXT:-4096}
       AF_ALLOWED_ORIGINS: ${AF_ALLOWED_ORIGINS:-http://127.0.0.1:4176,http://localhost:4176}
     volumes: ["ai-state:/state"]

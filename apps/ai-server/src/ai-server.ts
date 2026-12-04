@@ -7,6 +7,8 @@ import {promisify} from 'node:util';
 const ollamaPort=Number(process.env.AF_OLLAMA_PORT||11434);
 if(!Number.isInteger(ollamaPort)||ollamaPort<1||ollamaPort>65535)throw new Error('Invalid local Ollama port');
 const upstream=process.env.AF_OLLAMA_URL||'http://127.0.0.1:'+ollamaPort,model=process.env.AF_AI_MODEL||lock.model,pinnedModel=model===lock.model;
+const allowedModels=(process.env.AF_AI_MODELS||'').split(',').map(value=>value.trim()).filter(Boolean);
+if(allowedModels.length&&!allowedModels.includes(model))throw new Error('AF_AI_MODEL must be listed in AF_AI_MODELS');
 const bind=process.env.AF_AI_HOST||'127.0.0.1',allowedOrigins=(process.env.AF_ALLOWED_ORIGINS||'http://127.0.0.1:4176,http://localhost:4176').split(',');
 const port=Number(process.env.AF_AI_PORT||4176),context=Number(process.env.AF_AI_CONTEXT||4096);
 if(![2048,4096].includes(context))throw new Error('AF_AI_CONTEXT must be 2048 or 4096');
@@ -24,7 +26,8 @@ async function ollamaVersion(): Promise<string> {
 }
 async function models():Promise<{name:string;digest:string}[]>{
  const tags=await ollama('/api/tags');
- return (tags.models??[]).map((m:{name:string;digest:string})=>({name:m.name,digest:m.digest}));
+ const list:{name:string;digest:string}[]=(tags.models??[]).map((m:{name:string;digest:string})=>({name:m.name,digest:m.digest}));
+ return allowedModels.length?list.filter((m:{name:string})=>allowedModels.includes(m.name)):list;
 }
 function validModel(value:unknown):value is string{return typeof value==='string'&&value.length<=200&&/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(value)}
 async function status(selected=model,versionRequest = ollamaVersion(),modelsRequest = models()){
