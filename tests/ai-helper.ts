@@ -1,8 +1,8 @@
 import type {Page} from '@playwright/test';
 import {fixtureCommands} from './ai-fixtures';
 export async function mockAI(page:Page,delay=0){
- await page.route('**/api/ai/readiness',route=>route.fulfill({json:{ready:true}}));
- await page.route('**/api/ai/status',route=>route.fulfill({json:{model:'qwen3.5:2b',version:'test-double',digest:'fixture-only',context:4096}}));
+ await page.route('**/api/ai/readiness*',route=>route.fulfill({json:{ready:true,models:[{name:'qwen3.5:2b'},{name:'test-model:latest'}]}}));
+ await page.route('**/api/ai/status*',route=>route.fulfill({json:{model:new URL(route.request().url()).searchParams.get('model')??'qwen3.5:2b',version:'test-double',digest:'fixture-only',context:4096}}));
  await page.route('**/api/ai/generate',async route=>{
   if(delay)await new Promise(r=>setTimeout(r,delay));
   const body=route.request().postDataJSON();let data;

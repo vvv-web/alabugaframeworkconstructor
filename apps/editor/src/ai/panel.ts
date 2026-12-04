@@ -20,6 +20,7 @@ import { newDraft, generateDraft } from './generation';
 import { OllamaProvider } from '@alabuga/ai/provider';
 import {
   draftDocument,
+  MODEL,
   type DraftResult,
   type Material,
   type GenerationRequest,
@@ -39,8 +40,10 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
   if (document.querySelector('.ai-dialog')) return;
   const dialog = el('dialog', 'ai-dialog');
   dialog.setAttribute('aria-label', 'Создать с ИИ');
-  dialog.innerHTML = `<header class="ai-header"><div><strong>Создать с ИИ</strong><small>Qwen3.5-2B · локально на вашем устройстве</small></div><button type="button" class="af-btn af-btn--ghost" data-close>Закрыть</button></header>
+  dialog.innerHTML = `<header class="ai-header"><div><strong>Создать с ИИ</strong><small data-model-caption></small></div><button type="button" class="af-btn af-btn--ghost" data-close>Закрыть</button></header>
  <div class="ai-workspace"><form class="ai-form">
+ <label class="af-field"><span class="af-label">Модель ИИ</span><select class="af-select" name="model" aria-label="Модель ИИ" aria-describedby="ai-model-help"></select></label>
+ <p id="ai-model-help" class="af-help">Установленные модели Ollama. Выбор применяется к следующей генерации, продолжению или повтору секции.</p>
  <label class="af-field"><span class="af-label">Результат</span><select class="af-select" name="target" aria-label="Результат"><option value="section">Секция сайта</option><option value="slide">Слайд</option><option value="page">Сайт</option><option value="presentation">Презентация</option></select></label>
  <label class="af-field"><span class="af-label">Количество</span><input class="af-input" name="count" type="number" min="1" max="6" value="1"></label>
  <label class="af-field"><span class="af-label">Аудитория</span><input class="af-input" name="audience" maxlength="200" placeholder="Для кого создаём документ"></label>
@@ -70,7 +73,29 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
     applyButton = $<HTMLButtonElement>('[data-apply]'),
     applyReason = $<HTMLElement>('#ai-apply-reason'),
     submit = $<HTMLButtonElement>('.ai-form [type=submit]');
-  const provider = new OllamaProvider();
+  const modelPicker = $<HTMLSelectElement>('[name=model]');
+  const modelSettingKey = 'alabuga.ai.model';
+  let preferredModel: string | null = null;
+  try {
+    preferredModel = localStorage.getItem(modelSettingKey);
+  } catch {}
+  let provider = new OllamaProvider(preferredModel || MODEL);
+  let availableModels: string[] = [MODEL];
+  function selectModel(model: string) {
+    provider = new OllamaProvider(model);
+    modelPicker.replaceChildren(
+      ...[...new Set([MODEL, ...availableModels, model])].map((name) => {
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name + (name === MODEL ? ' · по умолчанию' : '');
+        option.selected = name === model;
+        return option;
+      }),
+    );
+    modelPicker.value = model;
+    $('[data-model-caption]').textContent = model + ' · Ollama';
+  }
+  selectModel(provider.model);
   let d: DraftResult | undefined,
     controller: DocumentController | undefined,
     abort: AbortController | undefined,
@@ -388,7 +413,15 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
     if (dialog.isConnected) draw();
   }
   async function start(mode: 'new' | 'resume' | 'repeat') {
-    if (busy || applying || (mode === 'resume' && !unfinished()) || !flush()) return;
+    if (
+      initializing ||
+      busy ||
+      applying ||
+      readiness !== 'ready' ||
+      (mode === 'resume' && !unfinished()) ||
+      !flush()
+    )
+      return;
     if (
       d?.awaitingOutline &&
       Array.from(
@@ -409,7 +442,7 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
           audience: field('audience').value,
           sources: field('sources').value,
         };
-      d = newDraft(request, context.projectId, context.anchorId);
+      d = newDraft(request, context.projectId, context.anchorId, provider.model);
       selectedIndex = 0;
     } else if (mode === 'repeat' && d) {
       d.request.prompt = field('prompt').value;
@@ -417,13 +450,14 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
       d.request.audience = field('audience').value;
     }
     if (!d) return;
+    d.model = provider.model;
     flush = () => true;
     disposeControls($('.ai-properties'));
     $<HTMLElement>('.ai-properties').replaceChildren();
     acknowledge.checked = false;
     abort = new AbortController();
     busy = true;
-    progress.textContent = 'Подключение к Qwen3.5-2B…';
+    progress.textContent = 'Подключение к ' + provider.model + '…';
     controls();
     try {
       await generateDraft(
@@ -693,17 +727,26 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
     retry.hidden = true;
     controls();
     try {
-      const response = await fetch('/api/ai/readiness', {
-        signal: AbortSignal.any([readinessAbort.signal, AbortSignal.timeout(8000)]),
-      });
+      const response = await fetch(
+        '/api/ai/readiness' +
+          (provider.model === MODEL ? '' : '?model=' + encodeURIComponent(provider.model)),
+        {
+          signal: AbortSignal.any([readinessAbort.signal, AbortSignal.timeout(8000)]),
+        },
+      );
       if (!response.ok)
         throw new Error('Сервис ИИ не отвечает. Проверьте подключение и повторите проверку.');
       const state = await response.json();
       if (readinessAbort.signal.aborted || request !== readinessRequest) return;
+      if (Array.isArray(state.models)) {
+        availableModels = state.models.map((model: { name: string }) => model.name);
+        selectModel(provider.model);
+      }
       if (state.ready) {
         readiness = 'ready';
         connection.textContent = 'ИИ готов к созданию черновика.';
       } else if (
+        (!state.reason || state.reason === 'preparation') &&
         state.preparation &&
         state.preparation.stage !== 'error' &&
         state.preparation.stage !== 'ready'
@@ -734,6 +777,15 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
     }
   }
   void preparation();
+  modelPicker.addEventListener('change', () => {
+    if (initializing || busy || applying) return;
+    selectModel(modelPicker.value);
+    preferredModel = provider.model;
+    try {
+      localStorage.setItem(modelSettingKey, provider.model);
+    } catch {}
+    void preparation();
+  });
   dialog.addEventListener(
     'close',
     () => {
@@ -771,6 +823,10 @@ export async function openAI(context: Context, apply: (draft: DraftResult) => Pr
     d = await loadDraftSetting();
     if (context.newDocument && d?.projectId !== context.projectId) d = undefined;
     if (d) {
+      if (!preferredModel && d.model && d.model !== provider.model) {
+        selectModel(d.model);
+        void preparation();
+      }
       field('target').value =
         d.request.scope === 'document'
           ? d.request.kind

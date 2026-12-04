@@ -12,7 +12,7 @@ import {requestedComposition,sourceFacts,imageChoices,requestedTopics} from './p
 import {topicGuidance,hasSourceContent,rankedFacts} from './topic-guidance';
 import {reviewOutlineClaims} from './claims';
 const system='Write finished Russian copy for the reader. Use ONLY supplied facts; answer the task, not the generation instructions. No invented claims, contacts or guarantees. Keep website and presentation properties distinct. Return schema JSON.';
-export function newDraft(request:GenerationRequest,projectId:string,anchorId:string):DraftResult{return {id:crypto.randomUUID(),request:requestSchema.parse(request),projectId,anchorId,outline:[],sections:[],errors:{},warnings:[],title:'Черновик ИИ',updated:Date.now(),model:MODEL,status:{stage:'connection',current:0,total:request.count,message:'Подключение к Qwen3.5-2B…'}}}
+export function newDraft(request:GenerationRequest,projectId:string,anchorId:string,model=MODEL):DraftResult{return {id:crypto.randomUUID(),request:requestSchema.parse(request),projectId,anchorId,outline:[],sections:[],errors:{},warnings:[],title:'Черновик ИИ',updated:Date.now(),model,status:{stage:'connection',current:0,total:request.count,message:'Подключение к '+model+'…'}}}
 export async function generateDraft(draft:DraftResult,provider:AIProvider,materials:Material[],signal:AbortSignal,save:(d:DraftResult)=>Promise<void>,check:(p:Section)=>Promise<string[]>,only?:number,options:{outlineOnly?:boolean;services?:GenerationServices}={}){
  const upstream=provider;provider={...upstream,contentOnly:upstream.contentOnly,status:signal=>upstream.status(signal),generate:(system,prompt,format,signal)=>upstream.generate(system,contentPrompt(prompt,draft.request.sources,hasSourceContent(format))+(upstream.contentOnly?contentContract(format):''),format,signal)};
  const d=structuredClone(draft),r=requestSchema.parse(d.request),facts=r.prompt+'\n'+r.sources;
@@ -20,7 +20,7 @@ export async function generateDraft(draft:DraftResult,provider:AIProvider,materi
  const anchors=provider.contentOnly?sourceFacts(r.sources):[];
  const context='ЗАДАНИЕ: '+r.prompt+'\nАУДИТОРИЯ: '+r.audience+'\nФАКТЫ:\n'+(anchors.length?anchors.map(f=>f.id+': '+f.text).join('\n'):r.sources);
  try{
-  await notify('connection','Подключение к Qwen3.5-2B…');await provider.status(signal);
+  await notify('connection','Подключение к '+d.model+'…');d.model=(await provider.status(signal)).model;
   if(!d.outline.length){
    await notify('outline','Создаём структуру документа…');
    let names=catalog(r.kind).filter(c=>/показател|метрик|цифр/i.test(r.prompt)||c.id!=='metrics').filter(c=>/цитат/i.test(r.prompt)&&facts.includes('«')||c.id!=='quote');

@@ -1,5 +1,17 @@
 # Architecture
 
+## Document engine and consuming projects
+
+The document engine is the Framework runtime that turns an `AFDocument` description into a working website or presentation: it renders widgets and applies styles, responsive behavior, actions and animations. It currently ships within `@alabuga/framework`; public modules in the same package also provide compositions, slide measurement and fitting, and HTML export.
+
+Another project can consume Framework, its CSS and resources, validate its own `AFDocument` and pass it to `renderDocument`. This use does not require Constructor, its project storage or its AI service. The consumer owns the container, controller lifecycle and asset URL resolution through public APIs. Framework components and CSS can also be used directly; the document engine is used to display a complete document from data. See the integration example in the [API reference](reference.md).
+
+Constructor is one Framework consumer. It owns editor UI, document creation and editing, projects, history, persistence and AI generation orchestration. It calls the engine's public APIs for the canvas, thumbnails, preview, measurements and export. Framework and its runtime do not import Constructor, application IndexedDB or Ollama. `framework-adapter.ts` integrates the editor with this specific Framework, including its DOM and resources.
+
+The independent `@alabuga/document-core` geometry core owns grids, coordinates, sizing, placement and snapping. It has no Framework, DOM or widget catalog dependencies and currently ships as a private Constructor workspace. Its location in this repository does not make the Framework runtime depend on the editor.
+
+The geometry core can support another component system through an adapter and that system's component constraints. The full `AFDocument` schema, current renderer and `fitSlide` remain coupled to Framework: fitting uses its rendering, measurements, compositions, typography and brand backgrounds. Connecting another framework to the complete pipeline requires adapting the data format, rendering, measurements and styling rules; there is currently no single configuration switch.
+
 ## Templates and layout
 
 `templates.ts` builds a registry from public Framework catalogs. A document template creates an editable AFDocument. A section or slide template describes a composition, semantic fields, layout variants and styling presets. `sections.ts` maps matching blocks by role and stores unmatched blocks for later placement. EditorSession applies the result as one undoable change.
@@ -62,6 +74,8 @@ Image processing belongs to framework; storage does not import editor export. Th
 ## Generation
 
 Request → outline → semantic-slot content → commands → isolated draft → checks → application. AIProvider separates transport from generation. GenerationServices supplies browser slide fitting; the ai package does not import editor UI. Geometry validation is provided as a callback.
+
+The model proposes an outline, selects allowed compositions and returns content. Constructor converts the response into a document, persists the draft and manages retries. The Framework engine renders and measures that document; `fitSlide` searches predefined styling candidates without calling the model. Fact and content checks belong to Constructor's AI layer, while applying the draft belongs to the editor session.
 
 The AI panel loads dynamically. Draft changes do not replace the active project before application. Project documents do not include prompts, generation state or diagnostic reports.
 

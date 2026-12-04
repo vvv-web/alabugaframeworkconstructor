@@ -131,7 +131,9 @@ async function create(kind: AFDocument['kind']) {
   name.value = kind === 'page' ? 'Новый сайт' : 'Новая презентация';
   const methods = el('div', 'creation-methods'),
     visual = el('div', 'composition-thumbnail');
-  const available = documentTemplates(kind);
+  const available = documentTemplates(kind).filter(
+    (entry) => entry.key === 'blank' || entry.key === 'example',
+  );
   let thumbnail: ReturnType<typeof compositionPreview> | undefined;
   visual.hidden = true;
   for (const [value, title, detail] of [

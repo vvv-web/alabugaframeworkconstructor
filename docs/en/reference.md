@@ -14,6 +14,8 @@
 
 Import CSS explicitly with import '@alabuga/framework/standalone.css'; the JS root does not import styles; the schema entry supports validation in Node.js. Package exports define allowed entries. Never import neighbouring src or dist internals.
 
+The following example applies to any Framework consumer: it displays a prepared document without Constructor or its AI service. Individual components and CSS can be used without the document engine. See [architecture](architecture.md) for the responsibilities of the engine, Framework, geometry core and editor.
+
 ```ts
 import {validateDocument} from '@alabuga/framework/schema';
 import {renderDocument} from '@alabuga/framework/runtime';

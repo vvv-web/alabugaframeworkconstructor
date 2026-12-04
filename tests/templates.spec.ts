@@ -3,22 +3,17 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { chooseOption } from './choose-option';
 import { savedDocument } from './project-helper';
+import { createDocumentFromTemplate } from '../apps/editor/src/templates';
 
 async function corporateProject(page: Page, kind: 'page' | 'presentation') {
   await page.goto('/builder/#/projects');
-  await page
-    .getByRole('button', {
-      name: kind === 'page' ? 'Создать сайт' : 'Создать презентацию',
-      exact: true,
-    })
-    .click();
-  await page
-    .getByRole('radio', {
-      name: kind === 'page' ? /Корпоративный сайт/ : /Корпоративная презентация/,
-    })
-    .check();
-  await expect(page.locator('dialog[open] .composition-thumbnail .af-document')).toBeVisible();
-  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await page.locator('.product-header input[type=file]').setInputFiles({
+    name: 'template-fixture.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify(createDocumentFromTemplate(kind, `document/${kind}/corporate`)),
+    ),
+  });
   await expect(page.locator('#project-name')).toBeVisible();
   await expect(page.locator('#builder')).toHaveAttribute('data-document-kind', kind);
 }

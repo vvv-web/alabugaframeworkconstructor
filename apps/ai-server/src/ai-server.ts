@@ -22,13 +22,18 @@ async function ollamaVersion(): Promise<string> {
  if(typeof data?.version!=='string'||!data.version.trim())throw new Error('Invalid Ollama version response');
  return data.version;
 }
-async function status(versionRequest = ollamaVersion()){
- const [version,tags,loaded]=await Promise.all([versionRequest,ollama('/api/tags'),ollama('/api/ps')]);
- const found=tags.models?.find((m:{name:string})=>m.name===model);
- if(!found)throw new ModelStatusError('model-missing','Модель отсутствует. Выполните npm run ai:setup.');
- if(process.env.AF_AI_ENFORCE_LOCK!=='0'&&(found.digest!==lock.digest||version!==lock.ollama))
+async function models():Promise<{name:string;digest:string}[]>{
+ const tags=await ollama('/api/tags');
+ return (tags.models??[]).map((m:{name:string;digest:string})=>({name:m.name,digest:m.digest}));
+}
+function validModel(value:unknown):value is string{return typeof value==='string'&&value.length<=200&&/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(value)}
+async function status(selected=model,versionRequest = ollamaVersion(),modelsRequest = models()){
+ const [version,available,loaded]=await Promise.all([versionRequest,modelsRequest,ollama('/api/ps')]);
+ const found=available.find(m=>m.name===selected);
+ if(!found)throw new ModelStatusError('model-missing',selected===model?'Модель отсутствует. Выполните npm run ai:setup.':'Выбранная модель '+selected+' не установлена в Ollama. Выберите другую модель.');
+ if(selected===model&&process.env.AF_AI_ENFORCE_LOCK!=='0'&&(found.digest!==lock.digest||version!==lock.ollama))
   throw new ModelStatusError('pin-mismatch','Model or Ollama version mismatch; generation disabled.');
- return {model,version,digest:found.digest,context,loaded:loaded.models};
+ return {model:selected,version,digest:found.digest,context,loaded:loaded.models};
 }
 const build = process.env.AF_APP_VERSION && process.env.AF_REVISION
  ? {version:process.env.AF_APP_VERSION,revision:process.env.AF_REVISION}
@@ -40,31 +45,36 @@ const server=createServer(async(req,res)=>{
   if(bind==='127.0.0.1'&&!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'')){json(403,{error:'Только локальный доступ'});return}
   if(bind==='127.0.0.1'&&!/^127\.0\.0\.1:\d+$|^localhost:\d+$/.test(req.headers.host??'')){json(403,{error:'Недопустимый Host'});return}
   if(req.headers.origin&&!allowedOrigins.includes(req.headers.origin)&&!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(req.headers.origin)){json(403,{error:'Недопустимый Origin'});return}
-  const path=new URL(req.url!,'http://localhost').pathname;
+  const url=new URL(req.url!,'http://localhost'),path=url.pathname;
+  const selected=url.searchParams.get('model')??model;
+  if(!validModel(selected)){json(400,{error:'Некорректное имя модели'});return}
   if(path==='/api/ai/health'){json(200,{status:'ok',build});return}
+  if(path==='/api/ai/models'&&req.method==='GET'){json(200,{models:await models(),defaultModel:model});return}
   if(path==='/api/ai/readiness'){
-   const versionRequest=ollamaVersion();
-   const [state,version,result]=await Promise.all([
+   const versionRequest=ollamaVersion(),modelsRequest=models();
+   const [state,version,available,result]=await Promise.all([
     preparation(), versionRequest.catch(()=>undefined),
-    status(versionRequest).then(info=>({info} as const), (error:unknown)=>({error} as const)),
+    modelsRequest.catch(()=>[]),
+    status(selected,versionRequest,modelsRequest).then(info=>({info} as const), (error:unknown)=>({error} as const)),
    ]);
    const runtime=version?{reachable:true,version}:{reachable:false};
-   const activePreparation=preparing(state)?state?.stage:undefined;
+   const activePreparation=selected===model&&preparing(state)?state?.stage:undefined;
+   const catalog={models:available,defaultModel:model};
    if('error' in result){
     const error=result.error;
     const reason=!version?'ollama-unavailable':error instanceof ModelStatusError?error.code:'status-unavailable';
-    json(200,{ready:false,model,preparation:state,activePreparation,ollama:runtime,reason,error:reason==='ollama-unavailable'?'Ollama недоступна. Запустите локальную Ollama и повторите проверку.':String(error)});
+    json(200,{...catalog,ready:false,model:selected,preparation:selected===model?state:undefined,activePreparation,ollama:runtime,reason,error:reason==='ollama-unavailable'?'Ollama недоступна. Запустите локальную Ollama и повторите проверку.':String(error)});
    }else{
     const pinned=result.info.digest===lock.digest&&result.info.version===lock.ollama;
-    const ready=!activePreparation&&pinned;
+    const ready=!activePreparation&&(selected!==model||pinned);
     const reason=ready?undefined:!pinned?'pin-mismatch':'preparation';
-    json(200,{ready,preparation:state,activePreparation,ollama:runtime,reason,...result.info});
+    json(200,{...catalog,ready,preparation:selected===model?state:undefined,activePreparation,ollama:runtime,reason,...result.info});
    }
    return;
   }
-  if(path==='/api/ai/status'&&req.method==='GET'){json(200,await status());return}
+  if(path==='/api/ai/status'&&req.method==='GET'){json(200,await status(selected));return}
   if(path==='/api/ai/diagnostics'&&req.method==='GET'){
-   const info=await status();let gpu='Недоступно';try{gpu=(await run('nvidia-smi',['--query-gpu=name,memory.total,memory.used','--format=csv'],{windowsHide:true,timeout:5000})).stdout.trim()}catch{}
+   const info=await status(selected);let gpu='Недоступно';try{gpu=(await run('nvidia-smi',['--query-gpu=name,memory.total,memory.used','--format=csv'],{windowsHide:true,timeout:5000})).stdout.trim()}catch{}
    json(200,{...info,gpu});return;
   }
   if(path==='/api/ai/generate'&&req.method==='POST'){
@@ -73,7 +83,8 @@ const server=createServer(async(req,res)=>{
    let body='';for await(const data of req){body+=data;if(Buffer.byteLength(body)>64000){json(413,{error:'Слишком большой запрос'});return}}
    let input;
    try{input=JSON.parse(body)}catch{json(400,{error:'Некорректный запрос'});return}
-   if(!input||typeof input!=='object'||Array.isArray(input)||typeof input.system!=='string'||typeof input.prompt!=='string'||!input.format||typeof input.format!=='object'||Array.isArray(input.format)||Object.keys(input).some(k=>!['system','prompt','format'].includes(k))){json(400,{error:'Некорректный запрос'});return}
+   if(!input||typeof input!=='object'||Array.isArray(input)||typeof input.system!=='string'||typeof input.prompt!=='string'||!input.format||typeof input.format!=='object'||Array.isArray(input.format)||(input.model!==undefined&&!validModel(input.model))||Object.keys(input).some(k=>!['system','prompt','format','model'].includes(k))){json(400,{error:'Некорректный запрос'});return}
+   const selected:string=input.model??model;
    // Conservative estimate: Cyrillic/non-ASCII characters each receive a token budget.
    const text=input.system+input.prompt+JSON.stringify(input.format),nonAscii=(text.match(/[^\x00-\x7f]/g)??[]).length;
    const estimate=Math.ceil((text.length-nonAscii)/3+nonAscii)+128,output=1024;
@@ -82,15 +93,15 @@ const server=createServer(async(req,res)=>{
    busy=true;const abort=new AbortController(),timer=setTimeout(()=>abort.abort(new Error('Истекло время ожидания (120 секунд).')),120000);
    res.on('close',()=>{if(!res.writableEnded)abort.abort(new Error('Запрос отменён'))});
    try{
-    const state=await preparation();if(preparing(state))throw new Error('Подготовка модели не завершена: '+state!.message);
-    const info=await status(),start=Date.now();
-    const result=await ollama('/api/chat',{method:'POST',headers:{'content-type':'application/json'},signal:abort.signal,body:JSON.stringify({model,messages:[{role:'system',content:input.system},{role:'user',content:input.prompt}],format:input.format,stream:false,think:false,keep_alive:'10m',options:{num_ctx:context,num_predict:output,temperature:0.2,presence_penalty:0,num_batch:128,num_gpu:99}})});
+    const state=await preparation();if(selected===model&&preparing(state))throw new Error('Подготовка модели не завершена: '+state!.message);
+    const info=await status(selected),start=Date.now();
+    const result=await ollama('/api/chat',{method:'POST',headers:{'content-type':'application/json'},signal:abort.signal,body:JSON.stringify({model:selected,messages:[{role:'system',content:input.system},{role:'user',content:input.prompt}],format:input.format,stream:false,think:false,keep_alive:'10m',options:{num_ctx:context,num_predict:output,temperature:0.2,presence_penalty:0,num_batch:128,num_gpu:99}})});
     if(result.done_reason==='length')throw new Error('Ответ модели не завершён. Уменьшите объём секции.');
     const data=JSON.parse(result.message.content);
     const telemetry={...info,loaded:(await ollama('/api/ps')).models,elapsedMs:Date.now()-start,promptTokens:result.prompt_eval_count,outputTokens:result.eval_count,updated:new Date().toISOString()};
     const artifactDir=process.env.AF_AI_ARTIFACT_DIR||'artifacts/ai';await mkdir(artifactDir,{recursive:true});await writeFile(resolve(artifactDir,'runtime.json'),JSON.stringify(telemetry,null,2));
     json(200,{data,telemetry});
-   }catch(e){const reason=String(e);json(502,{error:abort.signal.aborted?String(abort.signal.reason):/out of memory|insufficient.*memory|allocation failed|not enough.*memory|requires more.*memory/i.test(reason)?'Недостаточно памяти для Qwen3.5-2B. Закройте другие приложения GPU и повторите проверку с AF_AI_CONTEXT=2048. '+reason:reason})}finally{clearTimeout(timer);busy=false}return;
+   }catch(e){const reason=String(e);json(input.model&&e instanceof ModelStatusError&&e.code==='model-missing'?400:502,{error:abort.signal.aborted?String(abort.signal.reason):/out of memory|insufficient.*memory|allocation failed|not enough.*memory|requires more.*memory/i.test(reason)?'Недостаточно памяти для '+selected+'. Закройте другие приложения GPU и повторите проверку с AF_AI_CONTEXT=2048. '+reason:reason})}finally{clearTimeout(timer);busy=false}return;
   }
   if(path.startsWith('/api/')){json(404,{error:'Неизвестная команда'});return}
   if(req.method!=='GET'&&req.method!=='HEAD'){json(405,{error:'Метод не поддерживается'});return}

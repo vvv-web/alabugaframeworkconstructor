@@ -14,6 +14,8 @@
 
 CSS подключается явно: import '@alabuga/framework/standalone.css'; корневой JS-импорт не подключает стили; точка schema пригодна для проверки данных в Node.js. Структура exports в package.json является разрешённым списком точек входа. Не импортируйте соседние src или dist напрямую.
 
+Следующий пример применим к любому проекту-потребителю Framework: он отображает уже подготовленный документ без Constructor и сервиса ИИ. Для использования отдельных компонентов и CSS движок документа не требуется. Распределение ответственности между движком, Framework, геометрическим ядром и редактором описано в [архитектуре](architecture.md).
+
 ```ts
 import {validateDocument} from '@alabuga/framework/schema';
 import {renderDocument} from '@alabuga/framework/runtime';

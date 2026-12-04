@@ -41,6 +41,16 @@ test('insert uses latest document, rejects stale anchor and is a single undo ope
 });
 test('scope and count limits are enforced',()=>{assert.throws(()=>requestSchema.parse({...request,count:2}));assert.throws(()=>requestSchema.parse({...request,scope:'document',count:6}));assert.ok(requestSchema.safeParse({...request,scope:'document',kind:'presentation',count:6}).success)});
 function provider(generate:AIProvider['generate']):AIProvider{return {status:async()=>({model:'qwen3.5:2b',version:'test',digest:'test',context:4096}),generate}}
+
+test('draft records the model reported by the selected provider',async()=>{
+ const draft=newDraft(request,'p','a','test-model:latest');let calls=0;
+ const ai:AIProvider={status:async()=>({model:'test-model:latest',version:'test',digest:'alt',context:4096}),generate:async()=>++calls===1?{title:'Конструктор',sections:[{composition:'text',title:'Проекты',purpose:'Введение'}]}:fixtureCommands('text')};
+ const states:DraftResult[]=[];
+ const result=await generateDraft(draft,ai,[],new AbortController().signal,async value=>{states.push(structuredClone(value))},async()=>[]);
+ assert.equal(result.model,'test-model:latest');assert.equal(result.status.stage,'ready');
+ assert.ok(states.every(value=>value.model==='test-model:latest'));
+ assert.match(states[0].status.message,/test-model:latest/);
+});
 test('one repair per section; generated document stays separate and progress is persisted',async()=>{
  let calls=0;const states:DraftResult[]=[],draft=newDraft(request,'project','anchor');
  const ai=provider(async()=>{calls++;if(calls===1)return {title:'Конструктор',sections:[{composition:'text',title:'Секция',purpose:'Введение'}]};return calls===2?{commands:[]} :fixtureCommands('text')});

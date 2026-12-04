@@ -45,6 +45,8 @@ Open the [editor](/builder/). Prepared weights run offline. For development star
 
 ## Create a document
 
+Choose an installed Ollama model in «Модель ИИ». The default is `qwen3.5:2b`. The browser remembers the selection for the next generation, continuation or section retry; existing draft sections remain intact. «Проверить подключение» refreshes the list and checks the selected model. A missing model is never replaced automatically.
+
 1. Select «Создать с ИИ» and choose a section, slide, page of up to five sections, or deck of up to six slides.
 2. Describe the topic and audience. Supply verified facts, contacts and links.
 3. Optionally select up to six images. Add descriptions: the model receives text, not pixel analysis.
@@ -66,6 +68,8 @@ npm run ai
 RAM offload does not pass the full-GPU requirement. If neither context works, record the device limitation; no other model is selected automatically.
 
 ## Contracts and safety of execution
+
+`GET /api/ai/models` returns installed models and `defaultModel`. Readiness, status and diagnostics accept `?model=...`; `/api/ai/generate` accepts an optional `model` field. Omitted selections use `config/model-lock.json`. Digest and Ollama version checks remain in place for the default model; other installed models require explicit selection. Setup still prepares only the default model. Install alternatives in the same Ollama service separately and use models supporting JSON Schema output. Historical quality and memory measurements apply to the pinned Qwen model only.
 
 AIProvider isolates transport. GenerationRequest specifies mode, brief, audience and source facts; GenerationProgress reports progress; DraftResult stores structure, sections and issues separately from AFDocument. AICommand supports createSection, setText, setCards, setMetric, setImage, setGallery, setQuote, setButton and setTable. Composition variants supply color/motion; application code creates IDs and grid positions.
 

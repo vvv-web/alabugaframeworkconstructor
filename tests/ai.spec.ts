@@ -7,6 +7,52 @@ import {fixtureCommands} from './ai-fixtures';
 import {mockAI} from './ai-helper';
 import {savedDocument} from './project-helper';
 async function open(page:Page){await openEditor(page);await openTools(page);await page.getByRole('button',{name:'Создать с ИИ',exact:true}).click();await expect(page.locator('.ai-dialog')).toBeVisible()}
+
+test('selected model reaches outline, continuation and repeat, and survives reload',async({page})=>{
+ await mockAI(page,200);const models:string[]=[];
+ page.on('request',request=>{if(request.url().endsWith('/api/ai/generate'))models.push(request.postDataJSON().model)});
+ await open(page);const picker=page.getByLabel('Модель ИИ',{exact:true});
+ await expect(page.locator('.ai-dialog select[name=model]')).toHaveValue('qwen3.5:2b');
+ await chooseOption(picker,'test-model:latest');await expect(page.locator('.ai-readiness')).toContainText('ИИ готов');
+ await chooseOption(page.getByLabel('Результат',{exact:true}),'page');await page.getByLabel('Количество',{exact:true}).fill('2');
+ await page.getByLabel('Запрос',{exact:true}).fill('Расскажи о визуальном конструкторе сайтов и презентаций');
+ await page.getByRole('button',{name:'Создать черновик',exact:true}).click();
+ await expect(page.getByRole('combobox',{name:'Модель ИИ',exact:true})).toBeDisabled();
+ await expect(page.locator('.ai-outline')).toBeVisible();await page.locator('[data-resume]').click();
+ await expect(page.locator('.ai-progress')).toContainText('Черновик готов');
+ expect(models).toHaveLength(3);expect(models.every(model=>model==='test-model:latest')).toBe(true);
+ await page.reload();await page.getByRole('button',{name:'Создать с ИИ',exact:true}).click();
+ await expect(page.locator('.ai-dialog select[name=model]')).toHaveValue('test-model:latest');
+ await expect(page.locator('.ai-header')).toContainText('test-model:latest');
+ await chooseOption(page.getByLabel('Модель ИИ',{exact:true}),'qwen3.5:2b');
+ await expect(page.locator('[data-repeat]')).toBeEnabled();await page.locator('[data-repeat]').click();
+ await expect(page.locator('.ai-progress')).toContainText('Черновик готов');expect(models.at(-1)).toBe('qwen3.5:2b');
+});
+
+test('missing preferred model stays selected and another installed model restores generation',async({page})=>{
+ await mockAI(page);await page.addInitScript(()=>localStorage.setItem('alabuga.ai.model','removed-model:latest'));
+ await page.route('**/api/ai/readiness*',route=>route.fulfill({json:{ready:new URL(route.request().url()).searchParams.get('model')!=='removed-model:latest',reason:'model-missing',error:'Выбранная модель не установлена в Ollama.',models:[{name:'qwen3.5:2b'},{name:'test-model:latest'}]}}));
+ await open(page);await expect(page.locator('.ai-dialog select[name=model]')).toHaveValue('removed-model:latest');
+ await expect(page.locator('.ai-readiness')).toContainText('не установлена');await expect(page.locator('.ai-form [type=submit]')).toBeDisabled();
+ await expect(page.getByRole('combobox',{name:'Модель ИИ',exact:true})).toBeEnabled();
+ await chooseOption(page.getByLabel('Модель ИИ',{exact:true}),'test-model:latest');await expect(page.locator('.ai-form [type=submit]')).toBeEnabled();
+});
+
+test('an old readiness response cannot overwrite the newly selected model state',async({page})=>{
+ await mockAI(page);await open(page);await expect(page.locator('.ai-readiness')).toContainText('ИИ готов');
+ let release!:()=>void;const gate=new Promise<void>(resolve=>release=resolve);
+ await page.route('**/api/ai/readiness*',async route=>{
+  const selected=new URL(route.request().url()).searchParams.get('model');
+  if(selected==='test-model:latest')await gate;
+  await route.fulfill({json:{ready:selected!=='test-model:latest',error:'Старая ошибка',models:[{name:'qwen3.5:2b'},{name:'test-model:latest'}]}});
+ });
+ await chooseOption(page.getByLabel('Модель ИИ',{exact:true}),'test-model:latest');
+ await expect(page.locator('.ai-readiness')).toContainText('Проверяем');
+ await chooseOption(page.getByLabel('Модель ИИ',{exact:true}),'qwen3.5:2b');
+ await expect(page.locator('.ai-readiness')).toContainText('ИИ готов');release();
+ await expect(page.locator('.ai-dialog select[name=model]')).toHaveValue('qwen3.5:2b');
+ await expect(page.locator('.ai-form [type=submit]')).toBeEnabled();
+});
 test('source-backed outline retains long facts in an editable multiline field',async({page})=>{
  await mockAI(page);await open(page);await chooseOption(page.getByLabel('Результат',{exact:true}),'page');await page.getByLabel('Количество',{exact:true}).fill('1');await page.getByLabel('Запрос',{exact:true}).fill('Создай страницу об инструментах');
  const source='Автор выбирает композицию и редактирует содержание на холсте, меняет расположение элементов в сетке, загружает изображения, проверяет результат в предпросмотре, сохраняет проект и экспортирует готовый документ в HTML';

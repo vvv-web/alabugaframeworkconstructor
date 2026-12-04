@@ -30,6 +30,7 @@ test('the first visit separates examples from creation and shows both project fo
   await page.screenshot({ path: info.outputPath('first-project-desktop.png') });
   await presentation.click();
   const dialog = page.getByRole('dialog', { name: 'Создать презентацию' });
+  await expect(dialog.getByRole('radio')).toHaveCount(3);
   await expect(dialog.getByRole('radio', { name: /С нуля/ })).toBeChecked();
   await expect(dialog.getByRole('radio', { name: /Из образца/ })).toBeVisible();
   await expect(dialog.getByRole('radio', { name: /С помощью ИИ/ })).toBeVisible();

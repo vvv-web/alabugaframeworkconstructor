@@ -2,7 +2,7 @@
 
 ## Projects and samples
 
-Choose Create website or Create presentation in the gallery. Start with a blank document, choose a corporate template, copy a sample, or open AI generation. The creation dialog shows a thumbnail when you pick a template. Each project gets its own copy of the structure.
+Choose Create website or Create presentation in the gallery. Three methods are available: start from scratch, copy a sample, or create with AI. The creation dialog shows a thumbnail when you pick a sample. Each project gets its own copy of the structure.
 
 Preview keeps the project's modification date. Search matches names. The card menu lets you rename, download or move a project to the trash. The trash supports restoration and permanent deletion.
 
